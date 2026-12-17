@@ -1,36 +1,55 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# CaterPro Client
 
-## Getting Started
+Frontend for **CaterPro**, a catering service management platform. Built from scratch with Next.js (App Router), JavaScript, Tailwind CSS, and DaisyUI.
 
-First, run the development server:
+## Tech stack
+
+- [Next.js](https://nextjs.org/) (App Router)
+- JavaScript
+- [Tailwind CSS](https://tailwindcss.com/)
+- [DaisyUI](https://daisyui.com/)
+
+## Getting started
+
+Requires Node.js 20.9 or newer.
+
+```bash
+npm install
+```
+
+Create a local environment file from the example:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+On macOS or Linux, use `cp .env.example .env` instead.
+
+Start the development server:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+## Environment variables
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Variable              | Description                          | Example                 |
+| --------------------- | ------------------------------------ | ----------------------- |
+| `NEXT_PUBLIC_API_URL` | Base URL of the CaterPro backend API | `http://localhost:5000` |
 
-## Learn More
+`.env` files are ignored by git. Only `.env.example` is tracked.
 
-To learn more about Next.js, take a look at the following resources:
+## Theme
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The custom DaisyUI theme is named `caterpro` and is defined in `src/app/globals.css`. Its core palette is deep green (`#124734`) and cream (`#fbf5e6`).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Scripts
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Command         | Description              |
+| --------------- | ------------------------ |
+| `npm run dev`   | Start the dev server     |
+| `npm run build` | Build for production     |
+| `npm start`     | Run the production build |
+| `npm run lint`  | Run ESLint               |
