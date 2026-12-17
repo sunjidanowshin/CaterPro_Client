@@ -1,0 +1,49 @@
+import "server-only";
+
+import { cache } from "react";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { getAuth } from "@/lib/auth";
+import { getDashboardPath, normalizeRole } from "@/lib/validation";
+
+function isAuthConfigured() {
+  return Boolean(process.env.MONGODB_URI && process.env.BETTER_AUTH_SECRET);
+}
+
+export const getServerSession = cache(async () => {
+  const requestHeaders = await headers();
+
+  if (!isAuthConfigured()) {
+    return null;
+  }
+
+  return getAuth().api.getSession({ headers: requestHeaders });
+});
+
+export async function requireUser() {
+  const session = await getServerSession();
+
+  if (!session?.user) {
+    redirect("/login");
+  }
+
+  return session;
+}
+
+export async function requireRole(requiredRole) {
+  const session = await requireUser();
+
+  if (normalizeRole(session.user.role) !== requiredRole) {
+    redirect("/unauthorized");
+  }
+
+  return session;
+}
+
+export async function redirectIfAuthenticated() {
+  const session = await getServerSession();
+
+  if (session?.user) {
+    redirect(getDashboardPath(session.user.role));
+  }
+}
