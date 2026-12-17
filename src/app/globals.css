@@ -11,33 +11,35 @@
   prefersdark: false;
   color-scheme: light;
 
-  /* Cream surfaces */
-  --color-base-100: #fbf5e6;
-  --color-base-200: #f4ead3;
-  --color-base-300: #e6d6b8;
-  --color-base-content: #18352b;
+  /* White and warm ivory surfaces */
+  --color-base-100: #ffffff;
+  --color-base-200: #faf5ec;
+  --color-base-300: #ede0cc;
+  --color-base-content: #2c2118;
 
-  /* Deep green brand color */
-  --color-primary: #124734;
-  --color-primary-content: #fbf5e6;
+  /* Rich brown brand color */
+  --color-primary: #6b4226;
+  --color-primary-content: #ffffff;
 
-  /* Warm sand and harvest gold accents */
-  --color-secondary: #dfc9a2;
-  --color-secondary-content: #18352b;
-  --color-accent: #e2b45a;
-  --color-accent-content: #1c2a20;
+  /* Warm gold and antique gold accents */
+  --color-secondary: #d4a017;
+  --color-secondary-content: #2c2118;
+  --color-accent: #8a6500;
+  --color-accent-content: #ffffff;
 
-  --color-neutral: #0b2a20;
-  --color-neutral-content: #fbf5e6;
+  /* Espresso neutrals */
+  --color-neutral: #3a2a1d;
+  --color-neutral-content: #fff8ec;
 
-  --color-info: #376a8a;
-  --color-info-content: #f7fbfd;
-  --color-success: #2f7d5b;
-  --color-success-content: #f6fbf8;
-  --color-warning: #e0b45c;
-  --color-warning-content: #2a2110;
-  --color-error: #b4493d;
-  --color-error-content: #fff7f5;
+  /* Warm, accessible status colors */
+  --color-info: #7a5c3e;
+  --color-info-content: #ffffff;
+  --color-success: #3f6b4f;
+  --color-success-content: #ffffff;
+  --color-warning: #d4a017;
+  --color-warning-content: #2c2118;
+  --color-error: #a63d33;
+  --color-error-content: #ffffff;
 
   --radius-selector: 0.75rem;
   --radius-field: 0.625rem;
