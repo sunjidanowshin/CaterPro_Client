@@ -1,6 +1,6 @@
 export default function Home() {
   return (
-    <main className="relative flex min-h-screen flex-1 flex-col items-center justify-center overflow-hidden bg-base-100 px-4 text-center text-base-content sm:px-6">
+    <main className="relative flex flex-1 flex-col items-center justify-center overflow-hidden bg-base-100 px-4 py-16 text-center text-base-content sm:px-6">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -right-24 -top-32 h-80 w-80 rounded-full bg-base-200 blur-3xl"
