@@ -11,7 +11,7 @@ export default function Home() {
       />
 
       <div className="relative flex flex-col items-center">
-        <span className="badge badge-secondary border-none px-4 py-3 text-xs font-medium uppercase tracking-[0.22em]">
+        <span className="badge badge-secondary badge-lg border-none px-4 text-xs font-medium uppercase tracking-[0.2em]">
           Catering, simplified
         </span>
         <h1 className="mt-6 font-serif text-7xl font-semibold tracking-tight text-primary sm:text-9xl">
