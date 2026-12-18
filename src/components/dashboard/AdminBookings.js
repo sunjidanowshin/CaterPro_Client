@@ -13,6 +13,7 @@ import { apiFetch, buildQuery } from "@/lib/api";
 import {
   formatCurrency,
   formatDate,
+  getBookingFlagged,
   getBookingPackageName,
   getEntityId,
   getItems,
@@ -51,6 +52,7 @@ export default function AdminBookings() {
   const [error, setError] = useState("");
   const [reloadToken, setReloadToken] = useState(0);
   const [detailBooking, setDetailBooking] = useState(null);
+  const [flaggingId, setFlaggingId] = useState("");
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -141,6 +143,49 @@ export default function AdminBookings() {
     setPage(1);
     setLoading(changed);
     setError("");
+  }
+
+  async function handleToggleFlag(booking) {
+    const id = getEntityId(booking);
+
+    if (!id || flaggingId) {
+      return;
+    }
+
+    const currentlyFlagged = getBookingFlagged(booking);
+    const nextFlagged = !currentlyFlagged;
+    setFlaggingId(id);
+
+    try {
+      const response = await apiFetch(`/admin/bookings/${id}/flag`, {
+        method: "PATCH",
+        body: { flagged: nextFlagged },
+      });
+      const updated =
+        response?.booking || response?.data?.booking || response?.data || null;
+      const applyUpdate = (item) =>
+        getEntityId(item) === id
+          ? {
+              ...item,
+              ...(updated && typeof updated === "object" ? updated : {}),
+              flagged: nextFlagged,
+            }
+          : item;
+
+      setBookings((current) => current.map(applyUpdate));
+      setDetailBooking((current) =>
+        current && getEntityId(current) === id ? applyUpdate(current) : current,
+      );
+      toast.success(
+        nextFlagged
+          ? "Booking flagged for review."
+          : "Booking flag removed.",
+      );
+    } catch (flagError) {
+      toast.error(flagError.message || "Could not update the booking flag.");
+    } finally {
+      setFlaggingId("");
+    }
   }
 
   return (
@@ -306,7 +351,7 @@ export default function AdminBookings() {
       ) : (
         <div className="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm">
           <div className="overflow-x-auto">
-            <table className="table">
+            <table className="table min-w-[980px]">
               <thead>
                 <tr className="border-base-300 text-xs uppercase tracking-wide text-base-content/55">
                   <th>Customer</th>
@@ -338,9 +383,17 @@ export default function AdminBookings() {
                       </p>
                     </td>
                     <td>
-                      <p className="font-medium text-base-content">
-                        {getBookingPackageName(booking)}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="font-medium text-base-content">
+                          {getBookingPackageName(booking)}
+                        </p>
+                        {getBookingFlagged(booking) ? (
+                          <span className="badge badge-error badge-sm gap-1 border-none text-[10px] font-semibold">
+                            <Icon name="flag" className="h-3 w-3" />
+                            Flagged
+                          </span>
+                        ) : null}
+                      </div>
                       <p className="text-xs text-base-content/55">
                         {booking.businessName || booking.managerName || "CaterPro partner"}
                       </p>
@@ -368,14 +421,36 @@ export default function AdminBookings() {
                       <StatusBadge status={booking.paymentStatus || "pending"} />
                     </td>
                     <td className="text-right">
-                      <button
-                        type="button"
-                        onClick={() => setDetailBooking(booking)}
-                        className="btn btn-ghost btn-xs font-medium"
-                      >
-                        <Icon name="eye" className="h-4 w-4" />
-                        View
-                      </button>
+                      <div className="flex justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleFlag(booking)}
+                          disabled={flaggingId === getEntityId(booking)}
+                          className={`btn btn-ghost btn-xs font-medium ${
+                            getBookingFlagged(booking) ? "text-error" : ""
+                          }`}
+                          title={
+                            getBookingFlagged(booking)
+                              ? "Remove flag"
+                              : "Flag booking for review"
+                          }
+                        >
+                          {flaggingId === getEntityId(booking) ? (
+                            <span className="loading loading-spinner loading-xs" />
+                          ) : (
+                            <Icon name="flag" className="h-4 w-4" />
+                          )}
+                          {getBookingFlagged(booking) ? "Unflag" : "Flag"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDetailBooking(booking)}
+                          className="btn btn-ghost btn-xs font-medium"
+                        >
+                          <Icon name="eye" className="h-4 w-4" />
+                          View
+                        </button>
+                      </div>
                     </td>
                   </motion.tr>
                 ))}
@@ -402,13 +477,30 @@ export default function AdminBookings() {
           booking={detailBooking}
           onClose={() => setDetailBooking(null)}
           footer={
-            <button
-              type="button"
-              onClick={() => setDetailBooking(null)}
-              className="btn btn-ghost btn-sm font-medium"
-            >
-              Close
-            </button>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => handleToggleFlag(detailBooking)}
+                disabled={flaggingId === getEntityId(detailBooking)}
+                className={`btn btn-sm font-medium ${
+                  getBookingFlagged(detailBooking)
+                    ? "btn-outline btn-error"
+                    : "btn-outline border-base-300"
+                }`}
+              >
+                <Icon name="flag" className="h-4 w-4" />
+                {getBookingFlagged(detailBooking)
+                  ? "Remove flag"
+                  : "Flag booking"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setDetailBooking(null)}
+                className="btn btn-ghost btn-sm font-medium"
+              >
+                Close
+              </button>
+            </div>
           }
         />
       ) : null}
