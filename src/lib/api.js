@@ -2,9 +2,7 @@
 
 import { authClient } from "@/lib/auth-client";
 
-export const API_BASE = (
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
-).replace(/\/+$/, "");
+export const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/+$/, "");
 
 export class ApiError extends Error {
   constructor(message, status = 0, details = null) {
@@ -33,6 +31,12 @@ export async function apiFetch(path, options = {}) {
     signal,
     cache = "no-store",
   } = options;
+
+  if (!API_BASE) {
+    throw new ApiError(
+      "The API URL is not configured. Set NEXT_PUBLIC_API_URL in your environment.",
+    );
+  }
 
   const requestHeaders = new Headers(headers || {});
   const isFormData =

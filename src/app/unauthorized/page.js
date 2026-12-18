@@ -7,6 +7,8 @@ export const metadata = {
   description: "You do not have permission to view this page.",
 };
 
+export const dynamic = "force-dynamic";
+
 export default async function UnauthorizedPage() {
   let session = null;
 

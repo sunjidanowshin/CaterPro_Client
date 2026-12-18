@@ -7,6 +7,8 @@ export const metadata = {
   description: "Log in to your CaterPro account.",
 };
 
+export const dynamic = "force-dynamic";
+
 export default async function LoginPage() {
   await redirectIfAuthenticated();
 

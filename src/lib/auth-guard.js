@@ -11,13 +11,17 @@ function isAuthConfigured() {
 }
 
 export const getServerSession = cache(async () => {
-  const requestHeaders = await headers();
-
   if (!isAuthConfigured()) {
     return null;
   }
 
-  return getAuth().api.getSession({ headers: requestHeaders });
+  try {
+    const requestHeaders = await headers();
+    const session = await getAuth().api.getSession({ headers: requestHeaders });
+    return session || null;
+  } catch {
+    return null;
+  }
 });
 
 export async function requireUser() {
