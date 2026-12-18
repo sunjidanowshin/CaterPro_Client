@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
@@ -101,55 +101,74 @@ export default function HomePage() {
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [featuredError, setFeaturedError] = useState("");
   const [categoriesError, setCategoriesError] = useState("");
-
-  const loadFeatured = useCallback(async (signal) => {
-    setFeaturedLoading(true);
-    setFeaturedError("");
-
-    try {
-      const response = await apiFetch("/packages/featured", { auth: false, signal });
-      setFeatured(getItems(response).slice(0, 6));
-    } catch (error) {
-      if (error?.name === "AbortError") {
-        return;
-      }
-
-      setFeaturedError(error.message || "Could not load featured packages.");
-      toast.error(error.message || "Could not load featured packages.");
-    } finally {
-      if (!signal?.aborted) {
-        setFeaturedLoading(false);
-      }
-    }
-  }, []);
-
-  const loadCategories = useCallback(async (signal) => {
-    setCategoriesLoading(true);
-    setCategoriesError("");
-
-    try {
-      const response = await apiFetch("/categories", { auth: false, signal });
-      setCategories(getItems(response).slice(0, 8));
-    } catch (error) {
-      if (error?.name === "AbortError") {
-        return;
-      }
-
-      setCategoriesError(error.message || "Could not load categories.");
-      toast.error(error.message || "Could not load categories.");
-    } finally {
-      if (!signal?.aborted) {
-        setCategoriesLoading(false);
-      }
-    }
-  }, []);
+  const [featuredToken, setFeaturedToken] = useState(0);
+  const [categoriesToken, setCategoriesToken] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
-    loadFeatured(controller.signal);
-    loadCategories(controller.signal);
+
+    async function loadFeatured() {
+      try {
+        const response = await apiFetch("/packages/featured", {
+          auth: false,
+          signal: controller.signal,
+        });
+
+        if (controller.signal.aborted) {
+          return;
+        }
+
+        setFeatured(getItems(response).slice(0, 6));
+      } catch (error) {
+        if (error?.name === "AbortError" || controller.signal.aborted) {
+          return;
+        }
+
+        setFeaturedError(error.message || "Could not load featured packages.");
+        toast.error(error.message || "Could not load featured packages.");
+      } finally {
+        if (!controller.signal.aborted) {
+          setFeaturedLoading(false);
+        }
+      }
+    }
+
+    loadFeatured();
     return () => controller.abort();
-  }, [loadFeatured, loadCategories]);
+  }, [featuredToken]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadCategories() {
+      try {
+        const response = await apiFetch("/categories", {
+          auth: false,
+          signal: controller.signal,
+        });
+
+        if (controller.signal.aborted) {
+          return;
+        }
+
+        setCategories(getItems(response).slice(0, 8));
+      } catch (error) {
+        if (error?.name === "AbortError" || controller.signal.aborted) {
+          return;
+        }
+
+        setCategoriesError(error.message || "Could not load categories.");
+        toast.error(error.message || "Could not load categories.");
+      } finally {
+        if (!controller.signal.aborted) {
+          setCategoriesLoading(false);
+        }
+      }
+    }
+
+    loadCategories();
+    return () => controller.abort();
+  }, [categoriesToken]);
 
   return (
     <main className="flex-1 bg-base-100">
@@ -302,7 +321,11 @@ export default function HomePage() {
                 title="Featured packages are taking a break"
                 description={featuredError}
                 actionLabel="Try again"
-                onAction={() => loadFeatured()}
+                onAction={() => {
+                  setFeaturedLoading(true);
+                  setFeaturedError("");
+                  setFeaturedToken((value) => value + 1);
+                }}
               />
             ) : featured.length === 0 ? (
               <EmptyState
@@ -380,7 +403,11 @@ export default function HomePage() {
                 title="Categories could not be loaded"
                 description={categoriesError}
                 actionLabel="Try again"
-                onAction={() => loadCategories()}
+                onAction={() => {
+                  setCategoriesLoading(true);
+                  setCategoriesError("");
+                  setCategoriesToken((value) => value + 1);
+                }}
               />
             ) : categories.length === 0 ? (
               <EmptyState

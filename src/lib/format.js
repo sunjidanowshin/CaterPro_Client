@@ -3,16 +3,25 @@ export function getItems(response) {
     return response;
   }
 
-  if (Array.isArray(response?.items)) {
-    return response.items;
+  if (!response || typeof response !== "object") {
+    return [];
   }
 
-  if (Array.isArray(response?.data)) {
-    return response.data;
-  }
+  const candidates = [
+    response.items,
+    response.data,
+    response.data?.items,
+    response.categories,
+    response.packages,
+    response.users,
+    response.bookings,
+    response.results,
+  ];
 
-  if (Array.isArray(response?.data?.items)) {
-    return response.data.items;
+  for (const candidate of candidates) {
+    if (Array.isArray(candidate)) {
+      return candidate;
+    }
   }
 
   return [];
@@ -134,6 +143,7 @@ export function getStatusTone(status) {
     case "accepted":
     case "confirmed":
     case "active":
+    case "available":
     case "published":
     case "paid":
     case "completed":
@@ -146,6 +156,8 @@ export function getStatusTone(status) {
     case "in_progress":
     case "upcoming":
       return "info";
+    case "refunded":
+      return "neutral";
     case "rejected":
     case "cancelled":
     case "inactive":
@@ -159,7 +171,43 @@ export function getStatusTone(status) {
 }
 
 export function canCancelBooking(booking) {
-  return ["pending", "accepted"].includes(booking?.status);
+  return booking?.status === "pending";
+}
+
+export function getBookingPackageName(booking) {
+  if (!booking) {
+    return "Catering package";
+  }
+
+  if (booking.packageName) {
+    return booking.packageName;
+  }
+
+  if (booking.package && typeof booking.package === "object") {
+    return booking.package.name || "Catering package";
+  }
+
+  return "Catering package";
+}
+
+export function getBookingManagerName(booking) {
+  if (!booking) {
+    return "CaterPro partner";
+  }
+
+  if (booking.businessName) {
+    return booking.businessName;
+  }
+
+  if (booking.managerName) {
+    return booking.managerName;
+  }
+
+  if (booking.manager && typeof booking.manager === "object") {
+    return getManagerName(booking.manager);
+  }
+
+  return "CaterPro partner";
 }
 
 export function getBookingStatusStep(status) {

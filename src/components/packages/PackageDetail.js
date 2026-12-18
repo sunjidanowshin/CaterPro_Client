@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
@@ -22,7 +22,9 @@ import {
 } from "@/lib/format";
 import { normalizeRole } from "@/lib/validation";
 
-const INPUT_DATE_MIN = new Date().toISOString().slice(0, 10);
+const INPUT_DATE_MIN = new Date(Date.now() + 24 * 60 * 60 * 1000)
+  .toISOString()
+  .slice(0, 10);
 
 function MenuItemCard({ item, index }) {
   const [imageFailed, setImageFailed] = useState(false);
@@ -77,17 +79,6 @@ function BookingForm({ pkg, open, onClose }) {
   const [instructions, setInstructions] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    if (open) {
-      setEventType("Wedding");
-      setEventDate("");
-      setLocation("");
-      setGuests(String(pkg?.minGuests || 10));
-      setInstructions("");
-      setError("");
-    }
-  }, [open, pkg?.minGuests]);
 
   const guestCount = Number(guests) || 0;
   const perPerson = Number(pkg?.pricePerPerson) || 0;
@@ -311,41 +302,41 @@ export default function PackageDetail({ packageId }) {
   const [imageFailed, setImageFailed] = useState(false);
   const [bookingOpen, setBookingOpen] = useState(false);
 
-  const loadPackage = useCallback(async (signal) => {
-    setLoading(true);
-    setError("");
-
-    try {
-      const response = await apiFetch(`/packages/${packageId}`, {
-        auth: false,
-        signal,
-      });
-      const entity = response?.package || response?.data?.package || response?.data || response;
-      setPkg(entity);
-    } catch (fetchError) {
-      if (fetchError?.name === "AbortError") {
-        return;
-      }
-
-      setPkg(null);
-      setError(fetchError.message || "Could not load this package.");
-    } finally {
-      if (!signal?.aborted) {
-        setLoading(false);
-      }
-    }
-  }, [packageId]);
-
   useEffect(() => {
     const controller = new AbortController();
-    loadPackage(controller.signal);
-    return () => controller.abort();
-  }, [loadPackage]);
 
-  const menuItems = useMemo(
-    () => (Array.isArray(pkg?.menuItems) ? pkg.menuItems : []),
-    [pkg?.menuItems],
-  );
+    async function loadPackage() {
+      try {
+        const response = await apiFetch(`/packages/${packageId}`, {
+          auth: false,
+          signal: controller.signal,
+        });
+
+        if (controller.signal.aborted) {
+          return;
+        }
+
+        const entity = response?.package || response?.data?.package || response?.data || response;
+        setPkg(entity);
+      } catch (fetchError) {
+        if (fetchError?.name === "AbortError" || controller.signal.aborted) {
+          return;
+        }
+
+        setPkg(null);
+        setError(fetchError.message || "Could not load this package.");
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadPackage();
+    return () => controller.abort();
+  }, [packageId]);
+
+  const menuItems = Array.isArray(pkg?.menuItems) ? pkg.menuItems : [];
 
   function handleBookClick() {
     if (!session?.user) {
@@ -401,7 +392,8 @@ export default function PackageDetail({ packageId }) {
 
   const image = pkg.image || pkg.imageUrl || "";
   const manager = pkg.manager || {};
-  const managerName = getManagerName(manager);
+  const managerName = pkg.businessName || pkg.managerName || getManagerName(manager);
+  const contactName = pkg.managerName || manager.name || "";
   const managerInitials = getInitials(managerName);
 
   return (
@@ -594,42 +586,31 @@ export default function PackageDetail({ packageId }) {
           </section>
         ) : null}
 
-        {manager.name || manager.email || manager.phone ? (
           <section className="mt-10 rounded-box border border-base-300 bg-base-100 p-6 shadow-sm sm:p-7">
             <h2 className="font-serif text-2xl font-semibold text-primary">
-              Manager contact
+              Catering manager
             </h2>
-            <div className="mt-4 grid gap-4 sm:grid-cols-3">
-              {manager.name ? (
-                <div className="rounded-box bg-base-200/60 p-4">
-                  <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-base-content/55">
-                    <Icon name="user" className="h-4 w-4 text-secondary" />
-                    Contact person
-                  </p>
-                  <p className="mt-2 text-sm font-medium text-base-content">{manager.name}</p>
-                </div>
-              ) : null}
-              {manager.email ? (
-                <div className="rounded-box bg-base-200/60 p-4">
-                  <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-base-content/55">
-                    <Icon name="mail" className="h-4 w-4 text-secondary" />
-                    Email
-                  </p>
-                  <p className="mt-2 break-all text-sm font-medium text-base-content">{manager.email}</p>
-                </div>
-              ) : null}
-              {manager.phone ? (
-                <div className="rounded-box bg-base-200/60 p-4">
-                  <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-base-content/55">
-                    <Icon name="phone" className="h-4 w-4 text-secondary" />
-                    Phone
-                  </p>
-                  <p className="mt-2 text-sm font-medium text-base-content">{manager.phone}</p>
-                </div>
-              ) : null}
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <div className="rounded-box bg-base-200/60 p-4">
+                <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-base-content/55">
+                  <Icon name="building" className="h-4 w-4 text-secondary" />
+                  Business
+                </p>
+                <p className="mt-2 text-sm font-medium text-base-content">
+                  {pkg.businessName || managerName}
+                </p>
+              </div>
+              <div className="rounded-box bg-base-200/60 p-4">
+                <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-base-content/55">
+                  <Icon name="user" className="h-4 w-4 text-secondary" />
+                  Manager
+                </p>
+                <p className="mt-2 text-sm font-medium text-base-content">
+                  {contactName || managerName}
+                </p>
+              </div>
             </div>
           </section>
-        ) : null}
 
         <div className="mt-10 rounded-box border border-base-300 bg-base-100 p-5 text-xs leading-relaxed text-base-content/55">
           Last updated: {formatDate(pkg.updatedAt || pkg.createdAt)}. Estimated totals in the
@@ -637,7 +618,9 @@ export default function PackageDetail({ packageId }) {
         </div>
       </div>
 
-      <BookingForm pkg={pkg} open={bookingOpen} onClose={() => setBookingOpen(false)} />
+      {bookingOpen ? (
+        <BookingForm pkg={pkg} open onClose={() => setBookingOpen(false)} />
+      ) : null}
     </main>
   );
 }

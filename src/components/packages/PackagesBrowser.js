@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
@@ -39,6 +39,7 @@ export default function PackagesBrowser() {
   const [pages, setPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [reloadToken, setReloadToken] = useState(0);
 
   const hasFilters = Boolean(
     search.trim() || category || minPrice || maxPrice || sort,
@@ -46,12 +47,18 @@ export default function PackagesBrowser() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      setDebouncedSearch(search.trim());
-      setPage(1);
+      const nextSearch = search.trim();
+
+      if (nextSearch !== debouncedSearch) {
+        setDebouncedSearch(nextSearch);
+        setPage(1);
+        setLoading(true);
+        setError("");
+      }
     }, 400);
 
     return () => clearTimeout(timer);
-  }, [search]);
+  }, [search, debouncedSearch]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -67,52 +74,58 @@ export default function PackagesBrowser() {
     return () => controller.abort();
   }, []);
 
-  const loadPackages = useCallback(async (signal) => {
-    setLoading(true);
-    setError("");
-
-    const query = buildQuery({
-      search: debouncedSearch,
-      category,
-      minPrice,
-      maxPrice,
-      sort,
-      page,
-      limit: PAGE_SIZE,
-    });
-
-    try {
-      const response = await apiFetch(`/packages${query}`, { auth: false, signal });
-      const items = getItems(response);
-      const responseTotal = Number(response?.total ?? items.length);
-      const responsePages = Number(
-        response?.pages ?? Math.max(1, Math.ceil(responseTotal / PAGE_SIZE)),
-      );
-
-      setPackages(items);
-      setTotal(responseTotal);
-      setPages(Math.max(1, responsePages));
-    } catch (fetchError) {
-      if (fetchError?.name === "AbortError") {
-        return;
-      }
-
-      setPackages([]);
-      setTotal(0);
-      setPages(1);
-      setError(fetchError.message || "Could not load packages.");
-    } finally {
-      if (!signal?.aborted) {
-        setLoading(false);
-      }
-    }
-  }, [debouncedSearch, category, minPrice, maxPrice, sort, page]);
+  const query = buildQuery({
+    search: debouncedSearch,
+    category,
+    minPrice,
+    maxPrice,
+    sort,
+    page,
+    limit: PAGE_SIZE,
+  });
 
   useEffect(() => {
     const controller = new AbortController();
-    loadPackages(controller.signal);
+
+    async function loadPackages() {
+      try {
+        const response = await apiFetch(`/packages${query}`, {
+          auth: false,
+          signal: controller.signal,
+        });
+
+        if (controller.signal.aborted) {
+          return;
+        }
+
+        const items = getItems(response);
+        const responseTotal = Number(response?.total ?? items.length);
+        const responsePages = Number(
+          response?.pages ?? Math.max(1, Math.ceil(responseTotal / PAGE_SIZE)),
+        );
+
+        setPackages(items);
+        setTotal(responseTotal);
+        setPages(Math.max(1, responsePages));
+      } catch (fetchError) {
+        if (fetchError?.name === "AbortError" || controller.signal.aborted) {
+          return;
+        }
+
+        setPackages([]);
+        setTotal(0);
+        setPages(1);
+        setError(fetchError.message || "Could not load packages.");
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadPackages();
     return () => controller.abort();
-  }, [loadPackages]);
+  }, [query, reloadToken]);
 
   useEffect(() => {
     const query = buildQuery({
@@ -127,6 +140,10 @@ export default function PackagesBrowser() {
   }, [debouncedSearch, category, minPrice, maxPrice, sort, page, router]);
 
   function clearFilters() {
+    const hasActiveQuery = Boolean(
+      debouncedSearch || category || minPrice || maxPrice || sort || page !== 1,
+    );
+
     setSearch("");
     setDebouncedSearch("");
     setCategory("");
@@ -134,11 +151,15 @@ export default function PackagesBrowser() {
     setMaxPrice("");
     setSort("");
     setPage(1);
+    setLoading(hasActiveQuery);
+    setError("");
     toast.success("Filters cleared.");
   }
 
   function handleRetry() {
-    loadPackages();
+    setLoading(true);
+    setError("");
+    setReloadToken((value) => value + 1);
   }
 
   const categoryOptions = useMemo(
@@ -218,6 +239,8 @@ export default function PackagesBrowser() {
                 onChange={(event) => {
                   setCategory(event.target.value);
                   setPage(1);
+                  setLoading(true);
+                  setError("");
                 }}
                 className="select select-primary w-full"
               >
@@ -245,6 +268,8 @@ export default function PackagesBrowser() {
                 onChange={(event) => {
                   setMinPrice(event.target.value);
                   setPage(1);
+                  setLoading(true);
+                  setError("");
                 }}
                 placeholder="0"
                 className="input input-primary w-full"
@@ -266,6 +291,8 @@ export default function PackagesBrowser() {
                 onChange={(event) => {
                   setMaxPrice(event.target.value);
                   setPage(1);
+                  setLoading(true);
+                  setError("");
                 }}
                 placeholder="Any"
                 className="input input-primary w-full"
@@ -285,6 +312,8 @@ export default function PackagesBrowser() {
                 onChange={(event) => {
                   setSort(event.target.value);
                   setPage(1);
+                  setLoading(true);
+                  setError("");
                 }}
                 className="select select-primary w-full"
                 aria-label="Sort packages"
@@ -381,6 +410,8 @@ export default function PackagesBrowser() {
               pages={pages}
               onChange={(nextPage) => {
                 setPage(nextPage);
+                setLoading(true);
+                setError("");
                 window.scrollTo({ top: 0, behavior: "smooth" });
               }}
             />
