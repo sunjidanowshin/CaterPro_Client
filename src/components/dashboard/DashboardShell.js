@@ -5,10 +5,11 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
+import Icon from "@/components/ui/Icon";
+import Logo from "@/components/ui/Logo";
 import { authClient } from "@/lib/auth-client";
 import { getDashboardPath, getRoleLabel, normalizeRole } from "@/lib/validation";
 import Avatar from "@/components/ui/Avatar";
-import Icon from "@/components/ui/Icon";
 
 const NAVIGATION = {
   customer: [
@@ -31,6 +32,8 @@ const NAVIGATION = {
     { href: "/dashboard/admin/packages", label: "Packages", icon: "package" },
     { href: "/dashboard/admin/categories", label: "Categories", icon: "list" },
     { href: "/dashboard/admin/bookings", label: "All Bookings", icon: "calendar" },
+    { href: "/dashboard/admin/reports", label: "Reports", icon: "flag" },
+    { href: "/dashboard/admin/messages", label: "Messages", icon: "message" },
   ],
 };
 
@@ -80,18 +83,11 @@ export default function DashboardShell({ user, children }) {
   const sidebarContent = (
     <div className="flex h-full flex-col">
       <div className="flex h-16 items-center gap-2 border-b border-base-300 px-5">
-        <Link
+        <Logo
           href={dashboardHref}
+          size="sm"
           onClick={() => setSidebarOpen(false)}
-          className="flex items-center gap-2"
-        >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-content">
-            CP
-          </span>
-          <span className="font-serif text-xl font-semibold tracking-tight text-primary">
-            CaterPro
-          </span>
-        </Link>
+        />
       </div>
 
       <div className="border-b border-base-300 p-4">
