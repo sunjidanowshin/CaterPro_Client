@@ -1,12 +1,12 @@
-import DashboardPlaceholder from "@/components/DashboardPlaceholder";
+import ManagerOverview from "@/components/dashboard/ManagerOverview";
 import { requireRole } from "@/lib/auth-guard";
 
 export const metadata = {
-  title: "Manager Dashboard | CaterPro",
+  title: "Manager Dashboard",
 };
 
 export default async function ManagerDashboardPage() {
   const session = await requireRole("manager");
 
-  return <DashboardPlaceholder role="manager" user={session.user} />;
+  return <ManagerOverview user={session.user} />;
 }
