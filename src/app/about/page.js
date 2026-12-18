@@ -1,16 +1,10 @@
-import SitePage from "@/components/SitePage";
+import AboutContent from "@/components/about/AboutContent";
 
 export const metadata = {
-  title: "About Us | CaterPro",
-  description: "Learn more about CaterPro.",
+  title: "About Us",
+  description: "Learn about CaterPro and how we make catering planning simpler.",
 };
 
 export default function AboutPage() {
-  return (
-    <SitePage
-      eyebrow="About us"
-      title="About CaterPro"
-      description="CaterPro helps customers plan, book, and manage catering services in one simple place. More about our story is coming soon."
-    />
-  );
+  return <AboutContent />;
 }
