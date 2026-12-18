@@ -1,0 +1,399 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { motion } from "framer-motion";
+import { toast } from "sonner";
+import BookingStatusTracker from "@/components/dashboard/BookingStatusTracker";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import EmptyState from "@/components/ui/EmptyState";
+import Icon from "@/components/ui/Icon";
+import StatusBadge from "@/components/ui/StatusBadge";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { apiFetch } from "@/lib/api";
+import {
+  canCancelBooking,
+  formatCurrency,
+  formatDate,
+  formatDateTime,
+  getBookingManagerName,
+  getBookingPackageName,
+} from "@/lib/format";
+
+function extractBooking(response) {
+  return response?.booking || response?.data?.booking || response?.data || response || null;
+}
+
+function BookingDetailSkeleton() {
+  return (
+    <div className="space-y-6">
+      <Skeleton className="h-5 w-48" />
+      <Skeleton className="h-10 w-80" />
+      <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
+        <div className="space-y-4 rounded-box border border-base-300 bg-base-100 p-6">
+          <Skeleton className="h-6 w-40" />
+          <div className="grid gap-4 sm:grid-cols-2">
+            {Array.from({ length: 6 }).map((_, index) => (
+              <Skeleton key={index} className="h-16 w-full" />
+            ))}
+          </div>
+          <Skeleton className="h-24 w-full" />
+        </div>
+        <div className="space-y-4">
+          <Skeleton className="h-48 w-full rounded-box" />
+          <Skeleton className="h-36 w-full rounded-box" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function BookingDetails({ bookingId }) {
+  const [booking, setBooking] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadBooking() {
+      try {
+        const response = await apiFetch(`/bookings/${bookingId}`, {
+          signal: controller.signal,
+        });
+
+        if (controller.signal.aborted) {
+          return;
+        }
+
+        setBooking(extractBooking(response));
+      } catch (fetchError) {
+        if (fetchError?.name === "AbortError" || controller.signal.aborted) {
+          return;
+        }
+
+        setError(fetchError.message || "Could not load this booking.");
+        setBooking(null);
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadBooking();
+    return () => controller.abort();
+  }, [bookingId]);
+
+  async function handleCancel() {
+    setCancelling(true);
+
+    try {
+      await apiFetch(`/bookings/${bookingId}/cancel`, { method: "PATCH" });
+      toast.success("Booking cancelled.");
+      setConfirmOpen(false);
+      setBooking((current) => (current ? { ...current, status: "cancelled" } : current));
+    } catch (cancelError) {
+      toast.error(cancelError.message || "Could not cancel this booking.");
+    } finally {
+      setCancelling(false);
+    }
+  }
+
+  if (loading) {
+    return <BookingDetailSkeleton />;
+  }
+
+  if (error || !booking) {
+    return (
+      <EmptyState
+        icon="calendar"
+        title="Booking not found"
+        description={error || "This booking may no longer be available."}
+        actionLabel="Back to my bookings"
+        actionHref="/dashboard/customer/bookings"
+      />
+    );
+  }
+
+  const packageName = getBookingPackageName(booking);
+  const managerName = getBookingManagerName(booking);
+  const menuItems = Array.isArray(booking.packageMenuItems) ? booking.packageMenuItems : [];
+  const image = booking.packageImage || "";
+  const paymentStatus = booking.paymentStatus || "pending";
+  const packageHref = booking.packageId ? `/packages/${booking.packageId}` : null;
+
+  return (
+    <div className="space-y-6">
+      <Link
+        href="/dashboard/customer/bookings"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-base-content/60 hover:text-primary"
+      >
+        <Icon name="chevronLeft" className="h-4 w-4" />
+        Back to my bookings
+      </Link>
+
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-secondary">
+            Booking details
+          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-3">
+            <h1 className="font-serif text-2xl font-semibold tracking-tight text-primary sm:text-3xl">
+              {packageName}
+            </h1>
+            <StatusBadge status={booking.status} />
+          </div>
+          <p className="mt-2 text-sm text-base-content/60">
+            Requested on {formatDateTime(booking.createdAt)}
+          </p>
+        </div>
+
+        {canCancelBooking(booking) ? (
+          <button
+            type="button"
+            onClick={() => setConfirmOpen(true)}
+            className="btn btn-outline btn-error btn-sm font-medium"
+          >
+            Cancel booking
+          </button>
+        ) : null}
+      </div>
+
+      <motion.section
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="rounded-box border border-base-300 bg-base-100 p-5 shadow-sm sm:p-6"
+      >
+        <h2 className="font-serif text-xl font-semibold text-base-content">Booking progress</h2>
+        <div className="mt-5">
+          <BookingStatusTracker status={booking.status} />
+        </div>
+      </motion.section>
+
+      <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
+        <div className="space-y-6">
+          <section className="rounded-box border border-base-300 bg-base-100 p-5 shadow-sm sm:p-6">
+            <h2 className="font-serif text-xl font-semibold text-base-content">Event details</h2>
+            <dl className="mt-5 grid gap-4 sm:grid-cols-2">
+              <div className="rounded-box bg-base-200/60 p-4">
+                <dt className="text-xs font-semibold uppercase tracking-wide text-base-content/50">
+                  Event type
+                </dt>
+                <dd className="mt-1 font-medium text-base-content">{booking.eventType || "Not set"}</dd>
+              </div>
+              <div className="rounded-box bg-base-200/60 p-4">
+                <dt className="text-xs font-semibold uppercase tracking-wide text-base-content/50">
+                  Event date
+                </dt>
+                <dd className="mt-1 font-medium text-base-content">{formatDate(booking.eventDate)}</dd>
+              </div>
+              <div className="rounded-box bg-base-200/60 p-4">
+                <dt className="text-xs font-semibold uppercase tracking-wide text-base-content/50">
+                  Guests
+                </dt>
+                <dd className="mt-1 font-medium text-base-content">{booking.guests || 0} guests</dd>
+              </div>
+              <div className="rounded-box bg-base-200/60 p-4">
+                <dt className="text-xs font-semibold uppercase tracking-wide text-base-content/50">
+                  Location
+                </dt>
+                <dd className="mt-1 font-medium text-base-content">{booking.location || "Not set"}</dd>
+              </div>
+              <div className="rounded-box bg-base-200/60 p-4 sm:col-span-2">
+                <dt className="text-xs font-semibold uppercase tracking-wide text-base-content/50">
+                  Special instructions
+                </dt>
+                <dd className="mt-1 whitespace-pre-line text-sm leading-relaxed text-base-content/75">
+                  {booking.instructions || "No special instructions provided."}
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          <section className="rounded-box border border-base-300 bg-base-100 p-5 shadow-sm sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-serif text-xl font-semibold text-base-content">
+                  Included menu items
+                </h2>
+                <p className="mt-1 text-sm text-base-content/60">
+                  The menu included with your booking at the time it was requested.
+                </p>
+              </div>
+              <span className="badge badge-outline border-base-300 text-xs text-base-content/60">
+                {menuItems.length} {menuItems.length === 1 ? "item" : "items"}
+              </span>
+            </div>
+
+            {menuItems.length === 0 ? (
+              <p className="mt-4 rounded-box border border-dashed border-base-300 bg-base-200/50 p-4 text-sm text-base-content/60">
+                No menu items were listed for this booking. Contact your catering manager for the
+                full menu.
+              </p>
+            ) : (
+              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                {menuItems.map((item, index) => (
+                  <article
+                    key={`${item.name || "item"}-${index}`}
+                    className="flex h-full gap-3 rounded-box border border-base-300 bg-base-100 p-3"
+                  >
+                    <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-base-200">
+                      {item.image ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={item.image}
+                          alt={item.name || "Menu item"}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-primary/50">
+                          <Icon name="utensils" className="h-6 w-6" />
+                        </div>
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <h3 className="text-sm font-semibold text-base-content">
+                          {item.name || "Menu item"}
+                        </h3>
+                        {item.foodCategory ? (
+                          <span className="badge badge-secondary badge-xs border-none font-medium">
+                            {item.foodCategory}
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="mt-1 text-xs leading-relaxed text-base-content/65">
+                        {item.description || "No description provided."}
+                      </p>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+
+        <div className="space-y-6">
+          <section className="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm">
+            <div className="h-36 bg-base-200">
+              {image ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={image} alt={packageName} className="h-full w-full object-cover" />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-base-200 to-secondary/20 text-primary">
+                  <Icon name="utensils" className="h-10 w-10 opacity-50" />
+                </div>
+              )}
+            </div>
+            <div className="p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-secondary">Package</p>
+                  <h2 className="mt-1 font-serif text-lg font-semibold text-base-content">
+                    {packageName}
+                  </h2>
+                </div>
+                {booking.packageCategory ? (
+                  <span className="badge badge-secondary badge-sm border-none">
+                    {booking.packageCategory}
+                  </span>
+                ) : null}
+              </div>
+              {booking.packageDescription ? (
+                <p className="mt-2 text-sm leading-relaxed text-base-content/65">
+                  {booking.packageDescription}
+                </p>
+              ) : null}
+              <div className="mt-3 space-y-1.5 text-sm text-base-content/65">
+                <p className="flex items-center gap-2">
+                  <Icon name="building" className="h-4 w-4 text-secondary" />
+                  {managerName}
+                </p>
+                <p className="flex items-center gap-2">
+                  <Icon name="wallet" className="h-4 w-4 text-secondary" />
+                  {formatCurrency(booking.packagePricePerPerson)} per person
+                </p>
+                {booking.packageMinGuests ? (
+                  <p className="flex items-center gap-2">
+                    <Icon name="users" className="h-4 w-4 text-secondary" />
+                    Minimum {booking.packageMinGuests} guests
+                  </p>
+                ) : null}
+              </div>
+              {packageHref ? (
+                <Link
+                  href={packageHref}
+                  className="btn btn-outline btn-primary btn-sm mt-4 w-full font-medium"
+                >
+                  View package
+                </Link>
+              ) : null}
+            </div>
+          </section>
+
+          <section className="rounded-box border border-base-300 bg-base-100 p-5 shadow-sm">
+            <h2 className="font-serif text-lg font-semibold text-base-content">Payment summary</h2>
+            <div className="mt-4 space-y-3 text-sm">
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-base-content/60">Price per person</span>
+                <span className="font-medium text-base-content">
+                  {formatCurrency(booking.packagePricePerPerson)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-base-content/60">Guests</span>
+                <span className="font-medium text-base-content">{booking.guests || 0}</span>
+              </div>
+              <div className="flex items-center justify-between gap-4 border-t border-base-300 pt-3">
+                <span className="font-medium text-base-content">Total booking amount</span>
+                <span className="text-lg font-semibold text-primary">
+                  {formatCurrency(booking.totalAmount)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-base-content/60">Payment status</span>
+                <StatusBadge status={paymentStatus} />
+              </div>
+            </div>
+            <p className="mt-4 rounded-lg bg-base-200/70 p-3 text-xs leading-relaxed text-base-content/55">
+              The total booking amount is calculated by the server from the package price per person
+              and your guest count. Online payment options will be added later.
+            </p>
+            {booking.status === "completed" && paymentStatus !== "paid" ? (
+              <p className="mt-2 rounded-lg bg-warning/15 p-3 text-xs font-medium text-accent">
+                Your event is complete. This booking is marked as awaiting payment.
+              </p>
+            ) : null}
+          </section>
+
+          <section className="rounded-box border border-base-300 bg-base-100 p-5 shadow-sm">
+            <h2 className="font-serif text-lg font-semibold text-base-content">Catering partner</h2>
+            <div className="mt-3 text-sm text-base-content/70">
+              <p className="font-medium text-base-content">{managerName}</p>
+              {booking.managerName && booking.businessName && booking.managerName !== booking.businessName ? (
+                <p className="mt-1">Manager: {booking.managerName}</p>
+              ) : null}
+              <p className="mt-2 text-xs text-base-content/55">
+                Last updated {formatDateTime(booking.updatedAt)}
+              </p>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        title="Cancel this booking?"
+        message={`This will cancel your request for ${packageName}. This action cannot be undone.`}
+        confirmLabel="Cancel booking"
+        cancelLabel="Keep booking"
+        loading={cancelling}
+        onConfirm={handleCancel}
+        onCancel={() => setConfirmOpen(false)}
+      />
+    </div>
+  );
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
@@ -13,6 +13,7 @@ import Icon from "@/components/ui/Icon";
 const NAVIGATION = {
   customer: [
     { href: "/dashboard/customer", label: "Overview", icon: "dashboard", exact: true },
+    { href: "/dashboard/customer/packages", label: "Explore Packages", icon: "package" },
     { href: "/dashboard/customer/bookings", label: "My Bookings", icon: "calendar" },
     { href: "/dashboard/customer/profile", label: "Profile", icon: "user" },
   ],
@@ -51,10 +52,6 @@ export default function DashboardShell({ user, children }) {
   const items = NAVIGATION[role] || NAVIGATION.customer;
   const dashboardHref = getDashboardPath(role);
 
-  useEffect(() => {
-    setSidebarOpen(false);
-  }, [pathname]);
-
   async function handleSignOut() {
     if (signingOut) {
       return;
@@ -83,7 +80,11 @@ export default function DashboardShell({ user, children }) {
   const sidebarContent = (
     <div className="flex h-full flex-col">
       <div className="flex h-16 items-center gap-2 border-b border-base-300 px-5">
-        <Link href={dashboardHref} className="flex items-center gap-2">
+        <Link
+          href={dashboardHref}
+          onClick={() => setSidebarOpen(false)}
+          className="flex items-center gap-2"
+        >
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-content">
             CP
           </span>
@@ -116,6 +117,7 @@ export default function DashboardShell({ user, children }) {
             <Link
               key={item.href}
               href={item.href}
+              onClick={() => setSidebarOpen(false)}
               className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
                 active
                   ? "bg-primary text-primary-content shadow-sm"
@@ -132,6 +134,7 @@ export default function DashboardShell({ user, children }) {
       <div className="space-y-1 border-t border-base-300 p-4">
         <Link
           href="/"
+          onClick={() => setSidebarOpen(false)}
           className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-base-content/70 transition-colors hover:bg-base-200 hover:text-primary"
         >
           <Icon name="home" className="h-4 w-4" />
