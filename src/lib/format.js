@@ -15,6 +15,17 @@ export function getItems(response) {
     response.packages,
     response.users,
     response.bookings,
+    response.reviews,
+    response.data?.reviews,
+    response.reports,
+    response.data?.reports,
+    response.messages,
+    response.data?.messages,
+    response.requests,
+    response.partnerRequests,
+    response.data?.partnerRequests,
+    response.managers,
+    response.data?.managers,
     response.results,
   ];
 
@@ -147,16 +158,21 @@ export function getStatusTone(status) {
     case "published":
     case "paid":
     case "completed":
+    case "resolved":
+    case "approved":
       return "success";
     case "pending":
     case "pending_payment":
     case "preparation":
     case "draft":
+    case "flagged":
       return "warning";
     case "in_progress":
     case "upcoming":
+    case "reviewed":
       return "info";
     case "refunded":
+    case "dismissed":
       return "neutral";
     case "rejected":
     case "cancelled":
@@ -278,4 +294,57 @@ export function truncate(value, length = 140) {
   }
 
   return `${value.slice(0, length).trim()}...`;
+}
+
+export function getRatingValue(entity) {
+  const value =
+    entity?.avgRating ??
+    entity?.averageRating ??
+    entity?.ratingAverage ??
+    entity?.rating ??
+    0;
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? numeric : 0;
+}
+
+export function getReviewCount(entity) {
+  const value =
+    entity?.reviewCount ??
+    entity?.reviewsCount ??
+    entity?.totalReviews ??
+    entity?.ratingCount ??
+    0;
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? numeric : 0;
+}
+
+export function extractReview(response) {
+  if (!response || typeof response !== "object") {
+    return null;
+  }
+
+  const candidate =
+    response.review ??
+    response.data?.review ??
+    (response.data && !Array.isArray(response.data) ? response.data : null) ??
+    response;
+
+  if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) {
+    return null;
+  }
+
+  if (
+    candidate.rating === undefined &&
+    candidate.comment === undefined &&
+    candidate._id === undefined &&
+    candidate.id === undefined
+  ) {
+    return null;
+  }
+
+  return candidate;
+}
+
+export function getBookingFlagged(booking) {
+  return Boolean(booking?.flagged ?? booking?.isFlagged);
 }
