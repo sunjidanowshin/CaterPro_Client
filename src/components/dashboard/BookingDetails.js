@@ -4,10 +4,13 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
+import BookingReview from "@/components/dashboard/BookingReview";
 import BookingStatusTracker from "@/components/dashboard/BookingStatusTracker";
+import ReportIssueModal from "@/components/dashboard/ReportIssueModal";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import EmptyState from "@/components/ui/EmptyState";
 import Icon from "@/components/ui/Icon";
+import SmartImage from "@/components/ui/SmartImage";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { apiFetch } from "@/lib/api";
@@ -53,6 +56,7 @@ export default function BookingDetails({ bookingId }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
 
   useEffect(() => {
@@ -151,15 +155,25 @@ export default function BookingDetails({ bookingId }) {
           </p>
         </div>
 
-        {canCancelBooking(booking) ? (
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => setConfirmOpen(true)}
-            className="btn btn-outline btn-error btn-sm font-medium"
+            onClick={() => setReportOpen(true)}
+            className="btn btn-outline border-base-300 btn-sm font-medium"
           >
-            Cancel booking
+            <Icon name="flag" className="h-4 w-4" />
+            Report an issue
           </button>
-        ) : null}
+          {canCancelBooking(booking) ? (
+            <button
+              type="button"
+              onClick={() => setConfirmOpen(true)}
+              className="btn btn-outline btn-error btn-sm font-medium"
+            >
+              Cancel booking
+            </button>
+          ) : null}
+        </div>
       </div>
 
       <motion.section
@@ -241,18 +255,12 @@ export default function BookingDetails({ bookingId }) {
                     className="flex h-full gap-3 rounded-box border border-base-300 bg-base-100 p-3"
                   >
                     <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-base-200">
-                      {item.image ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={item.image}
-                          alt={item.name || "Menu item"}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-primary/50">
-                          <Icon name="utensils" className="h-6 w-6" />
-                        </div>
-                      )}
+                      <SmartImage
+                        src={item.image}
+                        alt={item.name || "Menu item"}
+                        icon="utensils"
+                        iconClassName="h-6 w-6"
+                      />
                     </div>
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -278,15 +286,13 @@ export default function BookingDetails({ bookingId }) {
 
         <div className="space-y-6">
           <section className="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm">
-            <div className="h-36 bg-base-200">
-              {image ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={image} alt={packageName} className="h-full w-full object-cover" />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-base-200 to-secondary/20 text-primary">
-                  <Icon name="utensils" className="h-10 w-10 opacity-50" />
-                </div>
-              )}
+            <div className="aspect-[16/9] w-full overflow-hidden bg-base-200">
+              <SmartImage
+                src={image}
+                alt={packageName}
+                icon="utensils"
+                iconClassName="h-10 w-10 opacity-50"
+              />
             </div>
             <div className="p-5">
               <div className="flex items-start justify-between gap-3">
@@ -383,6 +389,15 @@ export default function BookingDetails({ bookingId }) {
           </section>
         </div>
       </div>
+
+      <BookingReview bookingId={bookingId} booking={booking} />
+
+      {reportOpen ? (
+        <ReportIssueModal
+          booking={booking}
+          onClose={() => setReportOpen(false)}
+        />
+      ) : null}
 
       <ConfirmDialog
         open={confirmOpen}
