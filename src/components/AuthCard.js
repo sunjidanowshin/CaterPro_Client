@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Logo from "@/components/ui/Logo";
 
 export default function AuthCard({ eyebrow, title, subtitle, children, footer }) {
   return (
@@ -15,15 +15,7 @@ export default function AuthCard({ eyebrow, title, subtitle, children, footer })
       <div className="relative w-full max-w-md">
         <div className="rounded-box border border-base-300 bg-base-100 p-6 shadow-xl sm:p-8">
           <div className="mb-6 text-center">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-2 text-sm font-semibold text-primary"
-            >
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-content">
-                CP
-              </span>
-              CaterPro
-            </Link>
+            <Logo size="md" className="justify-center" />
             {eyebrow ? (
               <span className="badge badge-secondary badge-sm mt-4 block w-fit mx-auto border-none px-3 text-[0.7rem] font-medium uppercase tracking-[0.18em]">
                 {eyebrow}

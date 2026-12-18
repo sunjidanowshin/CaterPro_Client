@@ -6,31 +6,16 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { getDashboardPath, getRoleLabel } from "@/lib/validation";
+import Avatar from "@/components/ui/Avatar";
+import Logo from "@/components/ui/Logo";
 
 const NAV_LINKS = [
   { href: "/", label: "Home" },
   { href: "/packages", label: "Packages" },
   { href: "/about", label: "About Us" },
+  { href: "/partner", label: "For Caterers" },
   { href: "/contact", label: "Contact" },
 ];
-
-function getInitials(name) {
-  if (!name) {
-    return "CP";
-  }
-
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-
-  if (parts.length === 0) {
-    return "CP";
-  }
-
-  if (parts.length === 1) {
-    return parts[0].slice(0, 2).toUpperCase();
-  }
-
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
 
 function isLinkActive(pathname, href) {
   if (href === "/") {
@@ -119,18 +104,7 @@ export default function Navbar() {
             )}
           </button>
 
-          <Link
-            href="/"
-            className="flex items-center gap-2"
-            onClick={() => setMobileOpen(false)}
-          >
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-content shadow-sm">
-              CP
-            </span>
-            <span className="font-serif text-xl font-semibold tracking-tight text-primary">
-              CaterPro
-            </span>
-          </Link>
+          <Logo size="md" onClick={() => setMobileOpen(false)} />
         </div>
 
         <nav
@@ -170,18 +144,13 @@ export default function Navbar() {
                   tabIndex={0}
                   role="button"
                   aria-label="Open account menu"
-                  className="btn btn-ghost btn-circle avatar"
+                  className="btn btn-ghost btn-circle"
                 >
-                  <div className="w-9 rounded-full ring-2 ring-secondary ring-offset-2 ring-offset-base-100">
-                    {user.image ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={user.image} alt={user.name || "Account avatar"} />
-                    ) : (
-                      <span className="flex h-full w-full items-center justify-center bg-primary text-sm font-semibold text-primary-content">
-                        {getInitials(user.name)}
-                      </span>
-                    )}
-                  </div>
+                  <Avatar
+                    user={user}
+                    size="md"
+                    className="h-9 w-9 ring-2 ring-secondary ring-offset-2 ring-offset-base-100"
+                  />
                 </div>
 
                 <ul
@@ -271,18 +240,7 @@ export default function Navbar() {
             ) : user ? (
               <div className="flex flex-col gap-2">
                 <div className="flex items-center gap-3 rounded-box bg-base-200 p-3">
-                  <div className="avatar">
-                    <div className="w-10 rounded-full">
-                      {user.image ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={user.image} alt={user.name || "Account avatar"} />
-                      ) : (
-                        <span className="flex h-full w-full items-center justify-center bg-primary text-sm font-semibold text-primary-content">
-                          {getInitials(user.name)}
-                        </span>
-                      )}
-                    </div>
-                  </div>
+                  <Avatar user={user} size="md" />
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-base-content">
                       {user.name}
