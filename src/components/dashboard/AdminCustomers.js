@@ -273,7 +273,7 @@ export default function AdminCustomers() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="table">
+            <table className="table min-w-[760px]">
               <thead>
                 <tr className="border-base-300 text-xs uppercase tracking-wide text-base-content/55">
                   <th>User</th>

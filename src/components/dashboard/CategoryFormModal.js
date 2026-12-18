@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import Modal from "@/components/ui/Modal";
+import SmartImage from "@/components/ui/SmartImage";
 
 function isHttpUrl(value) {
   try {
@@ -153,12 +154,12 @@ export default function CategoryFormModal({
           />
           {errors.image ? <p className="mt-1 text-xs text-error">{errors.image}</p> : null}
           {form.image.trim() && isHttpUrl(form.image.trim()) ? (
-            <div className="mt-3 h-28 overflow-hidden rounded-box border border-base-300 bg-base-200">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+            <div className="mt-3 aspect-[16/9] w-48 overflow-hidden rounded-box border border-base-300 bg-base-200">
+              <SmartImage
                 src={form.image.trim()}
                 alt="Category preview"
-                className="h-full w-full object-cover"
+                icon="list"
+                iconClassName="h-8 w-8 opacity-50"
               />
             </div>
           ) : null}

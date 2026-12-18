@@ -8,6 +8,7 @@ import EmptyState from "@/components/ui/EmptyState";
 import Icon from "@/components/ui/Icon";
 import PageHeader from "@/components/ui/PageHeader";
 import Pagination from "@/components/ui/Pagination";
+import SmartImage from "@/components/ui/SmartImage";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { PackageCardSkeleton } from "@/components/ui/Skeleton";
 import PackageDetailModal from "@/components/dashboard/PackageDetailModal";
@@ -444,19 +445,13 @@ export default function AdminPackages() {
                   transition={{ duration: 0.25, delay: Math.min(index * 0.04, 0.2) }}
                   className="flex h-full flex-col overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm"
                 >
-                  <div className="relative h-44 shrink-0 overflow-hidden bg-base-200">
-                    {image ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={image}
-                        alt={pkg.name || "Catering package"}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-base-200 to-secondary/20 text-primary">
-                        <Icon name="utensils" className="h-10 w-10 opacity-50" />
-                      </div>
-                    )}
+                  <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden bg-base-200">
+                    <SmartImage
+                      src={image}
+                      alt={pkg.name || "Catering package"}
+                      icon="utensils"
+                      iconClassName="h-10 w-10 opacity-50"
+                    />
                     <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
                       <StatusBadge status={pkg.status || "available"} />
                       {pkg.featured ? (

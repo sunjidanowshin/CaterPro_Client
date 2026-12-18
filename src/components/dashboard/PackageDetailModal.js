@@ -1,7 +1,7 @@
 "use client";
 
 import Modal from "@/components/ui/Modal";
-import Icon from "@/components/ui/Icon";
+import SmartImage from "@/components/ui/SmartImage";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { formatCurrency, formatDate, getCategoryName, getManagerName } from "@/lib/format";
 
@@ -24,19 +24,13 @@ export default function PackageDetailModal({ pkg, onClose, footer }) {
     >
       <div className="space-y-5">
         <div className="grid gap-5 sm:grid-cols-[0.9fr_1.1fr]">
-          <div className="h-52 overflow-hidden rounded-box border border-base-300 bg-base-200">
-            {image ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={image}
-                alt={pkg.name || "Catering package"}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-base-200 to-secondary/20 text-primary">
-                <Icon name="utensils" className="h-12 w-12 opacity-50" />
-              </div>
-            )}
+          <div className="aspect-[16/10] w-full overflow-hidden rounded-box border border-base-300 bg-base-200">
+            <SmartImage
+              src={image}
+              alt={pkg.name || "Catering package"}
+              icon="utensils"
+              iconClassName="h-12 w-12 opacity-50"
+            />
           </div>
 
           <div className="flex flex-col">
@@ -122,18 +116,12 @@ export default function PackageDetailModal({ pkg, onClose, footer }) {
                   className="flex h-full gap-3 rounded-box border border-base-300 bg-base-100 p-3"
                 >
                   <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-base-200">
-                    {item.image ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={item.image}
-                        alt={item.name || "Menu item"}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-primary/50">
-                        <Icon name="utensils" className="h-5 w-5" />
-                      </div>
-                    )}
+                    <SmartImage
+                      src={item.image}
+                      alt={item.name || "Menu item"}
+                      icon="utensils"
+                      iconClassName="h-5 w-5"
+                    />
                   </div>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">

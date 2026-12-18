@@ -8,6 +8,7 @@ import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import EmptyState from "@/components/ui/EmptyState";
 import Icon from "@/components/ui/Icon";
 import PageHeader from "@/components/ui/PageHeader";
+import SmartImage from "@/components/ui/SmartImage";
 import { PackageCardSkeleton } from "@/components/ui/Skeleton";
 import { apiFetch } from "@/lib/api";
 import { getEntityId, getItems } from "@/lib/format";
@@ -201,19 +202,13 @@ export default function AdminCategories() {
                   transition={{ duration: 0.25, delay: Math.min(index * 0.04, 0.2) }}
                   className="flex h-full flex-col overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm"
                 >
-                  <div className="relative h-40 shrink-0 overflow-hidden bg-base-200">
-                    {image ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={image}
-                        alt={category.name || "Catering category"}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-base-200 to-secondary/20 text-primary">
-                        <Icon name="list" className="h-10 w-10 opacity-50" />
-                      </div>
-                    )}
+                  <div className="relative aspect-[16/9] w-full shrink-0 overflow-hidden bg-base-200">
+                    <SmartImage
+                      src={image}
+                      alt={category.name || "Catering category"}
+                      icon="list"
+                      iconClassName="h-10 w-10 opacity-50"
+                    />
                   </div>
 
                   <div className="flex flex-1 flex-col p-5">

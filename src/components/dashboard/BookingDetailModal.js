@@ -1,7 +1,7 @@
 "use client";
 
 import Modal from "@/components/ui/Modal";
-import Icon from "@/components/ui/Icon";
+import SmartImage from "@/components/ui/SmartImage";
 import { formatCurrency, formatDate, getBookingManagerName, getBookingPackageName } from "@/lib/format";
 
 function InfoBlock({ label, children }) {
@@ -116,18 +116,12 @@ export default function BookingDetailModal({ booking, onClose, footer }) {
                   className="flex h-full gap-3 rounded-box border border-base-300 bg-base-100 p-3"
                 >
                   <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-base-200">
-                    {item.image ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={item.image}
-                        alt={item.name || "Menu item"}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-primary/50">
-                        <Icon name="utensils" className="h-5 w-5" />
-                      </div>
-                    )}
+                    <SmartImage
+                      src={item.image}
+                      alt={item.name || "Menu item"}
+                      icon="utensils"
+                      iconClassName="h-5 w-5"
+                    />
                   </div>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
