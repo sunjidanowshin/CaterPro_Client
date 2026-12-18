@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import Avatar from "@/components/ui/Avatar";
@@ -11,175 +12,154 @@ import Modal from "@/components/ui/Modal";
 import PageHeader from "@/components/ui/PageHeader";
 import Pagination from "@/components/ui/Pagination";
 import StatusBadge from "@/components/ui/StatusBadge";
-import { PackageCardSkeleton, TableSkeleton } from "@/components/ui/Skeleton";
+import { PackageCardSkeleton, Skeleton } from "@/components/ui/Skeleton";
 import { apiFetch, buildQuery } from "@/lib/api";
 import { getEntity, getEntityId, getItems } from "@/lib/format";
 
 const PAGE_SIZE = 9;
 
-function PromoteCustomerModal({ onClose, onPromote, refreshKey }) {
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [customers, setCustomers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [reloadToken, setReloadToken] = useState(0);
+const TABS = [
+  { value: "managers", label: "Managers" },
+  { value: "requests", label: "Partner requests" },
+];
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const nextSearch = search.trim();
-
-      if (nextSearch !== debouncedSearch) {
-        setDebouncedSearch(nextSearch);
-        setLoading(true);
-        setError("");
-      }
-    }, 300);
-
-    return () => clearTimeout(timer);
-  }, [search, debouncedSearch]);
-
-  const query = buildQuery({
-    role: "customer",
-    search: debouncedSearch,
-    page: 1,
-    limit: 10,
-  });
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    async function loadCustomers() {
-      try {
-        const response = await apiFetch(`/admin/users${query}`, {
-          signal: controller.signal,
-        });
-
-        if (controller.signal.aborted) {
-          return;
-        }
-
-        setCustomers(getItems(response));
-      } catch (fetchError) {
-        if (fetchError?.name === "AbortError" || controller.signal.aborted) {
-          return;
-        }
-
-        setCustomers([]);
-        setError(fetchError.message || "Could not load customers.");
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
+function readCount(manager, keys) {
+  for (const key of keys) {
+    const value = manager?.[key];
+    if (value !== undefined && value !== null) {
+      const numeric = Number(value);
+      if (Number.isFinite(numeric)) {
+        return numeric;
       }
     }
+  }
 
-    loadCustomers();
-    return () => controller.abort();
-  }, [query, refreshKey, reloadToken]);
+  return null;
+}
+
+function getManagerCounts(manager) {
+  const packageCount =
+    readCount(manager, ["packageCount", "packagesCount", "totalPackages"]) ??
+    (Array.isArray(manager?.packages) ? manager.packages.length : 0);
+  const bookingCount =
+    readCount(manager, ["bookingCount", "bookingsCount", "totalBookings"]) ??
+    (Array.isArray(manager?.bookings) ? manager.bookings.length : 0);
+
+  return { packageCount, bookingCount };
+}
+
+function getRequestStatus(request) {
+  return String(request?.status || "pending").toLowerCase();
+}
+
+function AddManagerModal({ onClose, onAdded }) {
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setError("");
+    const trimmed = email.trim().toLowerCase();
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      await apiFetch("/admin/managers", {
+        method: "POST",
+        body: { email: trimmed },
+      });
+      toast.success("Manager account added. A temporary password has been emailed if supported.");
+      onAdded?.();
+      onClose?.();
+    } catch (submitError) {
+      const message =
+        submitError.message || "Could not add this manager. Please try again.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <Modal
       open
       onClose={onClose}
-      title="Promote a customer to manager"
-      description="Search for a customer account and promote it so they can create packages and manage bookings."
-      size="md"
+      title="Add a manager"
+      description="Enter the email address of the person you want to add as a catering manager."
+      size="sm"
+      closeDisabled={submitting}
     >
-      <div className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        {error ? (
+          <div
+            role="alert"
+            className="rounded-lg border border-error/30 bg-error/10 px-3 py-2 text-sm text-error"
+          >
+            {error}
+          </div>
+        ) : null}
+
         <div>
           <label
-            htmlFor="promote-customer-search"
-            className="mb-1 block text-xs font-semibold uppercase tracking-wide text-base-content/55"
+            htmlFor="add-manager-email"
+            className="mb-1 block text-sm font-medium text-base-content/80"
           >
-            Search customers
+            Manager email
           </label>
-          <div className="relative">
-            <Icon
-              name="search"
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-base-content/40"
-            />
-            <input
-              id="promote-customer-search"
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search by customer name or email..."
-              className="input input-primary w-full pl-9"
-            />
-          </div>
+          <input
+            id="add-manager-email"
+            type="email"
+            value={email}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              if (error) {
+                setError("");
+              }
+            }}
+            disabled={submitting}
+            placeholder="manager@example.com"
+            className="input input-primary w-full"
+            autoFocus
+          />
         </div>
 
-        {loading ? (
-          <TableSkeleton rows={3} columns={2} />
-        ) : error ? (
-          <div className="rounded-box border border-error/30 bg-error/10 p-4 text-sm text-error">
-            <p>{error}</p>
-            <button
-              type="button"
-              onClick={() => {
-                setLoading(true);
-                setError("");
-                setReloadToken((value) => value + 1);
-              }}
-              className="btn btn-primary btn-xs mt-3 font-medium"
-            >
-              Try again
-            </button>
-          </div>
-        ) : customers.length === 0 ? (
-          <div className="rounded-box border border-dashed border-base-300 bg-base-200/40 p-6 text-center">
-            <p className="text-sm font-medium text-base-content">No customers found</p>
-            <p className="mt-1 text-xs text-base-content/60">
-              {debouncedSearch
-                ? "Try a different search term."
-                : "Customer accounts will appear here when users register."}
-            </p>
-          </div>
-        ) : (
-          <ul className="max-h-80 space-y-2 overflow-y-auto pr-1">
-            {customers.map((customer, index) => (
-              <motion.li
-                key={getEntityId(customer) || index}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.2 }}
-                className="flex items-center justify-between gap-3 rounded-box border border-base-300 bg-base-100 p-3"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <Avatar user={customer} size="sm" />
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-base-content">
-                      {customer.name || "Unnamed customer"}
-                    </p>
-                    <p className="truncate text-xs text-base-content/55">
-                      {customer.email || "No email"}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onPromote(customer)}
-                  className="btn btn-primary btn-xs shrink-0 font-medium"
-                >
-                  Promote
-                </button>
-              </motion.li>
-            ))}
-          </ul>
-        )}
-
-        <div className="flex justify-end border-t border-base-300 pt-4">
-          <button type="button" onClick={onClose} className="btn btn-ghost btn-sm font-medium">
-            Close
+        <div className="flex flex-col-reverse gap-2 border-t border-base-300 pt-4 sm:flex-row sm:justify-end">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={submitting}
+            className="btn btn-ghost btn-sm font-medium"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={submitting}
+            className="btn btn-primary btn-sm font-medium"
+          >
+            {submitting ? (
+              <span className="loading loading-spinner loading-xs" />
+            ) : (
+              <Icon name="plus" className="h-4 w-4" />
+            )}
+            {submitting ? "Adding..." : "Add manager"}
           </button>
         </div>
-      </div>
+      </form>
     </Modal>
   );
 }
 
 export default function AdminManagers() {
+  const [tab, setTab] = useState("managers");
+
   const [managers, setManagers] = useState([]);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -190,13 +170,16 @@ export default function AdminManagers() {
   const [error, setError] = useState("");
   const [reloadToken, setReloadToken] = useState(0);
 
-  const [promoteOpen, setPromoteOpen] = useState(false);
-  const [promoteRefreshKey, setPromoteRefreshKey] = useState(0);
-  const [promoteTarget, setPromoteTarget] = useState(null);
-  const [promoting, setPromoting] = useState(false);
-
+  const [addOpen, setAddOpen] = useState(false);
   const [activeTarget, setActiveTarget] = useState(null);
   const [toggling, setToggling] = useState(false);
+
+  const [requests, setRequests] = useState([]);
+  const [requestsLoading, setRequestsLoading] = useState(true);
+  const [requestsError, setRequestsError] = useState("");
+  const [requestsToken, setRequestsToken] = useState(0);
+  const [requestAction, setRequestAction] = useState(null);
+  const [processingRequest, setProcessingRequest] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -214,7 +197,6 @@ export default function AdminManagers() {
   }, [search, debouncedSearch]);
 
   const query = buildQuery({
-    role: "manager",
     search: debouncedSearch,
     page,
     limit: PAGE_SIZE,
@@ -225,9 +207,31 @@ export default function AdminManagers() {
 
     async function loadManagers() {
       try {
-        const response = await apiFetch(`/admin/users${query}`, {
-          signal: controller.signal,
-        });
+        let response;
+
+        try {
+          response = await apiFetch(`/admin/managers${query}`, {
+            signal: controller.signal,
+          });
+        } catch (primaryError) {
+          if (
+            primaryError?.status !== 404 ||
+            primaryError?.name === "AbortError" ||
+            controller.signal.aborted
+          ) {
+            throw primaryError;
+          }
+
+          response = await apiFetch(
+            `/admin/users${buildQuery({
+              role: "manager",
+              search: debouncedSearch,
+              page,
+              limit: PAGE_SIZE,
+            })}`,
+            { signal: controller.signal },
+          );
+        }
 
         if (controller.signal.aborted) {
           return;
@@ -260,9 +264,54 @@ export default function AdminManagers() {
 
     loadManagers();
     return () => controller.abort();
-  }, [query, reloadToken]);
+  }, [query, debouncedSearch, page, reloadToken]);
+
+  useEffect(() => {
+    if (tab !== "requests") {
+      return undefined;
+    }
+
+    const controller = new AbortController();
+
+    async function loadRequests() {
+      try {
+        const response = await apiFetch("/admin/partner-requests", {
+          signal: controller.signal,
+        });
+
+        if (controller.signal.aborted) {
+          return;
+        }
+
+        setRequests(getItems(response));
+      } catch (fetchError) {
+        if (fetchError?.name === "AbortError" || controller.signal.aborted) {
+          return;
+        }
+
+        setRequests([]);
+        setRequestsError(
+          fetchError.message || "Could not load partner requests.",
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setRequestsLoading(false);
+        }
+      }
+    }
+
+    loadRequests();
+    return () => controller.abort();
+  }, [tab, requestsToken]);
 
   function refresh() {
+    if (tab === "requests") {
+      setRequestsLoading(true);
+      setRequestsError("");
+      setRequestsToken((value) => value + 1);
+      return;
+    }
+
     setLoading(true);
     setError("");
     setReloadToken((value) => value + 1);
@@ -275,29 +324,6 @@ export default function AdminManagers() {
     setPage(1);
     setLoading(changed);
     setError("");
-  }
-
-  async function handlePromote() {
-    if (!promoteTarget) {
-      return;
-    }
-
-    setPromoting(true);
-
-    try {
-      await apiFetch(`/admin/users/${getEntityId(promoteTarget)}/role`, {
-        method: "PATCH",
-        body: { role: "manager" },
-      });
-      toast.success(`${promoteTarget.name || "Customer"} was promoted to manager.`);
-      setPromoteTarget(null);
-      setPromoteRefreshKey((value) => value + 1);
-      refresh();
-    } catch (promoteError) {
-      toast.error(promoteError.message || "Could not promote this customer.");
-    } finally {
-      setPromoting(false);
-    }
   }
 
   async function handleToggleActive() {
@@ -320,8 +346,8 @@ export default function AdminManagers() {
       setManagers((current) =>
         current.map((manager) =>
           getEntityId(manager) === userId
-            ? updated?.id
-              ? updated
+            ? updated?.id || updated?._id
+              ? { ...manager, ...updated }
               : { ...manager, active: nextActive }
             : manager,
         ),
@@ -333,9 +359,51 @@ export default function AdminManagers() {
           : `${activeTarget.name || "Manager"} has been deactivated.`,
       );
     } catch (toggleError) {
-      toast.error(toggleError.message || "Could not update this manager's status.");
+      toast.error(
+        toggleError.message || "Could not update this manager's status.",
+      );
     } finally {
       setToggling(false);
+    }
+  }
+
+  async function handleRequestAction() {
+    if (!requestAction) {
+      return;
+    }
+
+    const { request, action } = requestAction;
+    const requestId = getEntityId(request);
+
+    setProcessingRequest(true);
+
+    try {
+      await apiFetch(`/admin/partner-requests/${requestId}/${action}`, {
+        method: "PATCH",
+      });
+      const nextStatus = action === "approve" ? "approved" : "rejected";
+
+      setRequests((current) =>
+        current.map((item) =>
+          getEntityId(item) === requestId
+            ? { ...item, status: nextStatus }
+            : item,
+        ),
+      );
+      setRequestAction(null);
+      toast.success(
+        action === "approve"
+          ? "Partner request approved. The applicant is now a manager."
+          : "Partner request rejected.",
+      );
+      setRequestsToken((value) => value + 1);
+      setRequestsLoading(true);
+    } catch (actionError) {
+      toast.error(
+        actionError.message || "Could not update this partner request.",
+      );
+    } finally {
+      setProcessingRequest(false);
     }
   }
 
@@ -346,7 +414,7 @@ export default function AdminManagers() {
       <PageHeader
         eyebrow="Admin dashboard"
         title="Catering managers"
-        description="Activate or deactivate manager accounts, or promote an existing customer to a manager."
+        description="Review catering businesses, add manager accounts, and approve partner applications."
         action={
           <div className="flex flex-wrap gap-2">
             <button
@@ -359,197 +427,410 @@ export default function AdminManagers() {
             </button>
             <button
               type="button"
-              onClick={() => setPromoteOpen(true)}
+              onClick={() => setAddOpen(true)}
               className="btn btn-primary btn-sm font-medium"
             >
               <Icon name="plus" className="h-4 w-4" />
-              Promote customer
+              Add Manager
             </button>
           </div>
         }
       />
 
-      <div className="rounded-box border border-base-300 bg-base-100 p-4 shadow-sm sm:p-5">
-        <div className="grid gap-3 sm:grid-cols-[1.5fr_auto]">
-          <div>
-            <label
-              htmlFor="admin-manager-search"
-              className="mb-1 block text-xs font-semibold uppercase tracking-wide text-base-content/55"
-            >
-              Search managers
-            </label>
-            <div className="relative">
-              <Icon
-                name="search"
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-base-content/40"
-              />
-              <input
-                id="admin-manager-search"
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search by name or email..."
-                className="input input-primary w-full pl-9"
-              />
-            </div>
-          </div>
-          <div className="flex items-end">
-            <button
-              type="button"
-              onClick={clearSearch}
-              disabled={!search.trim()}
-              className="btn btn-ghost w-full font-medium sm:w-auto"
-            >
-              Clear search
-            </button>
-          </div>
-        </div>
-        <p className="mt-3 border-t border-base-300 pt-3 text-sm text-base-content/60" aria-live="polite">
-          {loading
-            ? "Loading managers..."
-            : error
-              ? "Could not load managers"
-              : `Showing ${managers.length} of ${total} ${total === 1 ? "manager" : "managers"}`}
-        </p>
+      <div
+        role="tablist"
+        aria-label="Managers sections"
+        className="inline-flex rounded-box border border-base-300 bg-base-100 p-1 shadow-sm"
+      >
+        {TABS.map((item) => (
+          <button
+            key={item.value}
+            type="button"
+            role="tab"
+            aria-selected={tab === item.value}
+            onClick={() => setTab(item.value)}
+            className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
+              tab === item.value
+                ? "bg-primary text-primary-content shadow-sm"
+                : "text-base-content/65 hover:bg-base-200 hover:text-primary"
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
       </div>
 
-      {loading ? (
-        <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, index) => (
-            <PackageCardSkeleton key={index} />
-          ))}
-        </div>
-      ) : error ? (
-        <EmptyState
-          icon="alert"
-          title="Could not load managers"
-          description={error}
-          actionLabel="Try again"
-          onAction={refresh}
-        />
-      ) : managers.length === 0 ? (
-        <EmptyState
-          icon="building"
-          title={debouncedSearch ? "No managers match that search" : "No managers yet"}
-          description={
-            debouncedSearch
-              ? "Try a different search term or clear the search."
-              : "Promote a customer to manager to add the first catering manager."
-          }
-          actionLabel={debouncedSearch ? "Clear search" : "Promote customer"}
-          onAction={debouncedSearch ? clearSearch : () => setPromoteOpen(true)}
-        />
-      ) : (
-        <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
-          {managers.map((manager, index) => {
-            const managerId = getEntityId(manager);
-            const isActive = manager.active !== false;
+      {tab === "managers" ? (
+        <>
+          <div className="rounded-box border border-base-300 bg-base-100 p-4 shadow-sm sm:p-5">
+            <div className="grid gap-3 sm:grid-cols-[1.5fr_auto]">
+              <div>
+                <label
+                  htmlFor="admin-manager-search"
+                  className="mb-1 block text-xs font-semibold uppercase tracking-wide text-base-content/55"
+                >
+                  Search managers
+                </label>
+                <div className="relative">
+                  <Icon
+                    name="search"
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-base-content/40"
+                  />
+                  <input
+                    id="admin-manager-search"
+                    type="search"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Search by name, business, or email..."
+                    className="input input-primary w-full pl-9"
+                  />
+                </div>
+              </div>
+              <div className="flex items-end">
+                <button
+                  type="button"
+                  onClick={clearSearch}
+                  disabled={!search.trim()}
+                  className="btn btn-ghost w-full font-medium sm:w-auto"
+                >
+                  Clear search
+                </button>
+              </div>
+            </div>
+            <p
+              className="mt-3 border-t border-base-300 pt-3 text-sm text-base-content/60"
+              aria-live="polite"
+            >
+              {loading
+                ? "Loading managers..."
+                : error
+                  ? "Could not load managers"
+                  : `Showing ${managers.length} of ${total} ${
+                      total === 1 ? "manager" : "managers"
+                    }`}
+            </p>
+          </div>
 
-            return (
-              <motion.article
-                key={managerId || index}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.25, delay: Math.min(index * 0.04, 0.2) }}
-                className="flex h-full flex-col rounded-box border border-base-300 bg-base-100 p-5 shadow-sm"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <Avatar user={manager} size="md" />
-                    <div className="min-w-0">
-                      <h2 className="truncate font-serif text-lg font-semibold text-base-content">
-                        {manager.name || "Unnamed manager"}
-                      </h2>
-                      <p className="truncate text-xs text-base-content/55">
-                        {manager.email || "No email"}
+          {loading ? (
+            <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+              {Array.from({ length: 6 }).map((_, index) => (
+                <PackageCardSkeleton key={index} />
+              ))}
+            </div>
+          ) : error ? (
+            <EmptyState
+              icon="alert"
+              title="Could not load managers"
+              description={error}
+              actionLabel="Try again"
+              onAction={refresh}
+            />
+          ) : managers.length === 0 ? (
+            <EmptyState
+              icon="building"
+              title={
+                debouncedSearch ? "No managers match that search" : "No managers yet"
+              }
+              description={
+                debouncedSearch
+                  ? "Try a different search term or clear the search."
+                  : "Add a manager by email or approve a partner request to get started."
+              }
+              actionLabel={debouncedSearch ? "Clear search" : "Add Manager"}
+              onAction={
+                debouncedSearch ? clearSearch : () => setAddOpen(true)
+              }
+            />
+          ) : (
+            <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+              {managers.map((manager, index) => {
+                const managerId = getEntityId(manager);
+                const isActive = manager.active !== false;
+                const { packageCount, bookingCount } = getManagerCounts(manager);
+
+                return (
+                  <motion.article
+                    key={managerId || index}
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: 0.25,
+                      delay: Math.min(index * 0.04, 0.2),
+                    }}
+                    className="flex h-full flex-col rounded-box border border-base-300 bg-base-100 p-5 shadow-sm transition-shadow hover:shadow-lg"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <Avatar
+                          user={{
+                            name: manager.businessName || manager.name,
+                            image:
+                              manager.businessImage || manager.image || "",
+                          }}
+                          size="md"
+                        />
+                        <div className="min-w-0">
+                          <h2 className="truncate font-serif text-lg font-semibold text-base-content">
+                            {manager.businessName ||
+                              manager.name ||
+                              "Unnamed manager"}
+                          </h2>
+                          <p className="truncate text-xs text-base-content/55">
+                            {manager.name &&
+                            manager.name !== manager.businessName
+                              ? `${manager.name} · `
+                              : ""}
+                            {manager.email || "No email"}
+                          </p>
+                        </div>
+                      </div>
+                      <StatusBadge status={isActive ? "active" : "inactive"} />
+                    </div>
+
+                    <div className="mt-4 grid grid-cols-2 gap-2">
+                      <div className="rounded-lg bg-base-200/70 px-3 py-2">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-base-content/50">
+                          Packages
+                        </p>
+                        <p className="text-lg font-semibold text-primary">
+                          {packageCount}
+                        </p>
+                      </div>
+                      <div className="rounded-lg bg-base-200/70 px-3 py-2">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-base-content/50">
+                          Bookings
+                        </p>
+                        <p className="text-lg font-semibold text-primary">
+                          {bookingCount}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 flex-1 space-y-2 text-sm text-base-content/70">
+                      <p className="flex items-start gap-2">
+                        <Icon
+                          name="mail"
+                          className="mt-0.5 h-4 w-4 shrink-0 text-secondary"
+                        />
+                        <span className="break-all">
+                          {manager.email || "No email set"}
+                        </span>
+                      </p>
+                      {manager.businessName ? (
+                        <p className="flex items-start gap-2">
+                          <Icon
+                            name="building"
+                            className="mt-0.5 h-4 w-4 shrink-0 text-secondary"
+                          />
+                          <span className="font-medium text-base-content">
+                            {manager.businessName}
+                          </span>
+                        </p>
+                      ) : null}
+                      {manager.address ? (
+                        <p className="flex items-start gap-2">
+                          <Icon
+                            name="mapPin"
+                            className="mt-0.5 h-4 w-4 shrink-0 text-secondary"
+                          />
+                          <span>{manager.address}</span>
+                        </p>
+                      ) : null}
+                      {manager.phone ? (
+                        <p className="flex items-start gap-2">
+                          <Icon
+                            name="phone"
+                            className="mt-0.5 h-4 w-4 shrink-0 text-secondary"
+                          />
+                          <span>{manager.phone}</span>
+                        </p>
+                      ) : null}
+                      {manager.businessDescription ? (
+                        <p className="line-clamp-3 text-xs leading-relaxed text-base-content/60">
+                          {manager.businessDescription}
+                        </p>
+                      ) : null}
+                    </div>
+
+                    <div className="mt-5 flex flex-col gap-2 border-t border-base-300 pt-4 sm:flex-row">
+                      <Link
+                        href={`/dashboard/admin/managers/${managerId}`}
+                        className="btn btn-outline btn-primary btn-sm flex-1 font-medium"
+                      >
+                        <Icon name="eye" className="h-4 w-4" />
+                        View details
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTarget(manager)}
+                        className={`btn btn-sm flex-1 font-medium ${
+                          isActive ? "btn-outline btn-error" : "btn-primary"
+                        }`}
+                      >
+                        <Icon
+                          name={isActive ? "ban" : "check"}
+                          className="h-4 w-4"
+                        />
+                        {isActive ? "Deactivate" : "Activate"}
+                      </button>
+                    </div>
+                  </motion.article>
+                );
+              })}
+            </div>
+          )}
+
+          {!loading && !error && pages > 1 ? (
+            <Pagination
+              page={page}
+              pages={pages}
+              onChange={(nextPage) => {
+                setPage(nextPage);
+                setLoading(true);
+                setError("");
+              }}
+            />
+          ) : null}
+        </>
+      ) : (
+        <>
+          {requestsLoading ? (
+            <div className="grid gap-4 md:grid-cols-2">
+              {Array.from({ length: 4 }).map((_, index) => (
+                <div
+                  key={index}
+                  className="rounded-box border border-base-300 bg-base-100 p-5"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-2">
+                      <Skeleton className="h-5 w-40" />
+                      <Skeleton className="h-3.5 w-52" />
+                    </div>
+                    <Skeleton className="h-6 w-20 rounded-full" />
+                  </div>
+                  <Skeleton className="mt-4 h-4 w-full" />
+                  <Skeleton className="mt-2 h-4 w-4/5" />
+                  <div className="mt-5 flex gap-2">
+                    <Skeleton className="h-9 w-28" />
+                    <Skeleton className="h-9 w-28" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : requestsError ? (
+            <EmptyState
+              icon="alert"
+              title="Could not load partner requests"
+              description={requestsError}
+              actionLabel="Try again"
+              onAction={refresh}
+            />
+          ) : requests.length === 0 ? (
+            <EmptyState
+              icon="briefcase"
+              title="No partner requests yet"
+              description="Applications submitted through the Become a Partner page will appear here."
+            />
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2">
+              {requests.map((request, index) => {
+                const status = getRequestStatus(request);
+                const requestId = getEntityId(request);
+                const pending = status === "pending";
+
+                return (
+                  <motion.article
+                    key={requestId || index}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: 0.25,
+                      delay: Math.min(index * 0.04, 0.2),
+                    }}
+                    className="flex h-full flex-col rounded-box border border-base-300 bg-base-100 p-5 shadow-sm"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <h2 className="truncate font-serif text-lg font-semibold text-base-content">
+                          {request.businessName || "Untitled business"}
+                        </h2>
+                        <p className="truncate text-xs text-base-content/55">
+                          {request.name || request.userName || "Applicant"}
+                          {request.email
+                            ? ` · ${request.email}`
+                            : request.userEmail
+                              ? ` · ${request.userEmail}`
+                              : ""}
+                        </p>
+                      </div>
+                      <StatusBadge status={status} />
+                    </div>
+
+                    <div className="mt-4 flex-1 space-y-2 text-sm text-base-content/70">
+                      {request.phone ? (
+                        <p className="flex items-start gap-2">
+                          <Icon
+                            name="phone"
+                            className="mt-0.5 h-4 w-4 shrink-0 text-secondary"
+                          />
+                          <span>{request.phone}</span>
+                        </p>
+                      ) : null}
+                      {request.address ? (
+                        <p className="flex items-start gap-2">
+                          <Icon
+                            name="mapPin"
+                            className="mt-0.5 h-4 w-4 shrink-0 text-secondary"
+                          />
+                          <span>{request.address}</span>
+                        </p>
+                      ) : null}
+                      <p className="rounded-lg bg-base-200/60 p-3 text-xs leading-relaxed text-base-content/70">
+                        {request.message || "No message was included."}
                       </p>
                     </div>
-                  </div>
-                  <StatusBadge status={isActive ? "active" : "inactive"} />
-                </div>
 
-                <div className="mt-4 flex-1 space-y-2 text-sm text-base-content/70">
-                  <p className="flex items-start gap-2">
-                    <Icon name="building" className="mt-0.5 h-4 w-4 shrink-0 text-secondary" />
-                    <span className="font-medium text-base-content">
-                      {manager.businessName || "Business name not set"}
-                    </span>
-                  </p>
-                  {manager.address ? (
-                    <p className="flex items-start gap-2">
-                      <Icon name="mapPin" className="mt-0.5 h-4 w-4 shrink-0 text-secondary" />
-                      <span>{manager.address}</span>
-                    </p>
-                  ) : null}
-                  {manager.phone ? (
-                    <p className="flex items-start gap-2">
-                      <Icon name="phone" className="mt-0.5 h-4 w-4 shrink-0 text-secondary" />
-                      <span>{manager.phone}</span>
-                    </p>
-                  ) : null}
-                  {manager.businessDescription ? (
-                    <p className="line-clamp-3 text-xs leading-relaxed text-base-content/60">
-                      {manager.businessDescription}
-                    </p>
-                  ) : null}
-                </div>
-
-                <div className="mt-5 border-t border-base-300 pt-4">
-                  <button
-                    type="button"
-                    onClick={() => setActiveTarget(manager)}
-                    className={`btn btn-sm w-full font-medium ${
-                      isActive ? "btn-outline btn-error" : "btn-primary"
-                    }`}
-                  >
-                    <Icon name={isActive ? "ban" : "check"} className="h-4 w-4" />
-                    {isActive ? "Deactivate manager" : "Activate manager"}
-                  </button>
-                </div>
-              </motion.article>
-            );
-          })}
-        </div>
+                    {pending ? (
+                      <div className="mt-5 flex flex-col gap-2 border-t border-base-300 pt-4 sm:flex-row">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRequestAction({ request, action: "approve" })
+                          }
+                          className="btn btn-primary btn-sm flex-1 font-medium"
+                        >
+                          <Icon name="check" className="h-4 w-4" />
+                          Approve
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRequestAction({ request, action: "reject" })
+                          }
+                          className="btn btn-outline btn-error btn-sm flex-1 font-medium"
+                        >
+                          <Icon name="x" className="h-4 w-4" />
+                          Reject
+                        </button>
+                      </div>
+                    ) : null}
+                  </motion.article>
+                );
+              })}
+            </div>
+          )}
+        </>
       )}
 
-      {!loading && !error && pages > 1 ? (
-        <Pagination
-          page={page}
-          pages={pages}
-          onChange={(nextPage) => {
-            setPage(nextPage);
-            setLoading(true);
-            setError("");
+      {addOpen ? (
+        <AddManagerModal
+          onClose={() => setAddOpen(false)}
+          onAdded={() => {
+            setTab("managers");
+            refresh();
           }}
         />
       ) : null}
-
-      {promoteOpen ? (
-        <PromoteCustomerModal
-          onClose={() => setPromoteOpen(false)}
-          onPromote={(customer) => setPromoteTarget(customer)}
-          refreshKey={promoteRefreshKey}
-        />
-      ) : null}
-
-      <ConfirmDialog
-        open={Boolean(promoteTarget)}
-        title="Promote customer to manager?"
-        message={
-          promoteTarget
-            ? `${promoteTarget.name || "This customer"} will become a catering manager and gain access to the manager dashboard.`
-            : ""
-        }
-        confirmLabel="Promote to manager"
-        tone="primary"
-        loading={promoting}
-        onConfirm={handlePromote}
-        onCancel={() => {
-          if (!promoting) {
-            setPromoteTarget(null);
-          }
-        }}
-      />
 
       <ConfirmDialog
         open={Boolean(activeTarget)}
@@ -568,6 +849,29 @@ export default function AdminManagers() {
         onCancel={() => {
           if (!toggling) {
             setActiveTarget(null);
+          }
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(requestAction)}
+        title={
+          requestAction?.action === "approve"
+            ? "Approve this partner request?"
+            : "Reject this partner request?"
+        }
+        message={
+          requestAction?.action === "approve"
+            ? `${requestAction?.request?.businessName || "This business"} will be approved as a catering partner and receive a manager account.`
+            : `${requestAction?.request?.businessName || "This business"}'s partner application will be rejected.`
+        }
+        confirmLabel={requestAction?.action === "approve" ? "Approve" : "Reject"}
+        tone={requestAction?.action === "approve" ? "primary" : "error"}
+        loading={processingRequest}
+        onConfirm={handleRequestAction}
+        onCancel={() => {
+          if (!processingRequest) {
+            setRequestAction(null);
           }
         }}
       />
