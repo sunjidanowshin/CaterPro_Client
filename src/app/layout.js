@@ -1,5 +1,5 @@
 import { Geist, Geist_Mono } from "next/font/google";
-import Navbar from "@/components/Navbar";
+import SiteChrome from "@/components/public/SiteChrome";
 import Toaster from "@/components/Toaster";
 import "./globals.css";
 
@@ -14,7 +14,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata = {
-  title: "CaterPro",
+  title: {
+    default: "CaterPro",
+    template: "%s | CaterPro",
+  },
   description: "Catering service management platform for customers and caterers.",
 };
 
@@ -26,8 +29,7 @@ export default function RootLayout({ children }) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
-        <Navbar />
-        <div className="flex flex-1 flex-col">{children}</div>
+        <SiteChrome>{children}</SiteChrome>
         <Toaster />
       </body>
     </html>

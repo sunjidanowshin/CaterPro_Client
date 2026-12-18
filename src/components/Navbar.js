@@ -9,7 +9,7 @@ import { getDashboardPath, getRoleLabel } from "@/lib/validation";
 
 const NAV_LINKS = [
   { href: "/", label: "Home" },
-  { href: "/catering-services", label: "Catering Services" },
+  { href: "/packages", label: "Packages" },
   { href: "/about", label: "About Us" },
   { href: "/contact", label: "Contact" },
 ];
