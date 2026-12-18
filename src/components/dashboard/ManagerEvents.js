@@ -5,9 +5,11 @@ import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
 import BookingDetailModal from "@/components/dashboard/BookingDetailModal";
 import BookingStatusTracker from "@/components/dashboard/BookingStatusTracker";
+import ReportIssueModal from "@/components/dashboard/ReportIssueModal";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import EmptyState from "@/components/ui/EmptyState";
 import Icon from "@/components/ui/Icon";
+import SmartImage from "@/components/ui/SmartImage";
 import PageHeader from "@/components/ui/PageHeader";
 import StatCard from "@/components/ui/StatCard";
 import StatusBadge from "@/components/ui/StatusBadge";
@@ -61,6 +63,7 @@ export default function ManagerEvents() {
   const [error, setError] = useState("");
   const [view, setView] = useState("active");
   const [detailBooking, setDetailBooking] = useState(null);
+  const [reportBooking, setReportBooking] = useState(null);
   const [statusTarget, setStatusTarget] = useState(null);
   const [updating, setUpdating] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
@@ -282,19 +285,13 @@ export default function ManagerEvents() {
                   className="rounded-box border border-base-300 bg-base-100 p-5 shadow-sm sm:p-6"
                 >
                   <div className="flex flex-col gap-5 sm:flex-row">
-                    <div className="h-36 w-full shrink-0 overflow-hidden rounded-box bg-base-200 sm:h-28 sm:w-40">
-                      {image ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={image}
-                          alt={getBookingPackageName(booking)}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-primary/40">
-                          <Icon name="utensils" className="h-8 w-8" />
-                        </div>
-                      )}
+                    <div className="aspect-[16/10] w-full shrink-0 overflow-hidden rounded-box bg-base-200 sm:w-40">
+                      <SmartImage
+                        src={image}
+                        alt={getBookingPackageName(booking)}
+                        icon="utensils"
+                        iconClassName="h-8 w-8 opacity-60"
+                      />
                     </div>
 
                     <div className="min-w-0 flex-1">
@@ -358,6 +355,14 @@ export default function ManagerEvents() {
                           <Icon name="eye" className="h-4 w-4" />
                           View details
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => setReportBooking(booking)}
+                          className="btn btn-outline border-base-300 btn-sm font-medium"
+                        >
+                          <Icon name="flag" className="h-4 w-4" />
+                          Report an issue
+                        </button>
                         {action ? (
                           <button
                             type="button"
@@ -391,6 +396,14 @@ export default function ManagerEvents() {
               >
                 Close
               </button>
+              <button
+                type="button"
+                onClick={() => setReportBooking(detailBooking)}
+                className="btn btn-outline border-base-300 btn-sm font-medium"
+              >
+                <Icon name="flag" className="h-4 w-4" />
+                Report an issue
+              </button>
               {NEXT_ACTIONS[detailBooking.status] ? (
                 <button
                   type="button"
@@ -402,6 +415,13 @@ export default function ManagerEvents() {
               ) : null}
             </>
           }
+        />
+      ) : null}
+
+      {reportBooking ? (
+        <ReportIssueModal
+          booking={reportBooking}
+          onClose={() => setReportBooking(null)}
         />
       ) : null}
 
