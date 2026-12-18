@@ -1,23 +1,27 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import Icon from "@/components/ui/Icon";
+import { RatingStars } from "@/components/ui/RatingStars";
+import SmartImage from "@/components/ui/SmartImage";
 import {
   formatCurrency,
   getCategoryName,
   getEntityId,
   getManagerName,
+  getRatingValue,
+  getReviewCount,
   truncate,
 } from "@/lib/format";
 
 export default function PackageCard({ pkg, index = 0 }) {
-  const [imageFailed, setImageFailed] = useState(false);
   const id = getEntityId(pkg);
   const image = pkg.image || pkg.imageUrl || "";
   const categoryName = getCategoryName(pkg.category);
   const managerName = getManagerName(pkg.manager);
+  const averageRating = getRatingValue(pkg);
+  const reviewCount = getReviewCount(pkg);
 
   return (
     <motion.article
@@ -28,20 +32,17 @@ export default function PackageCard({ pkg, index = 0 }) {
       whileHover={{ y: -4 }}
       className="group flex h-full flex-col overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm transition-shadow hover:shadow-xl"
     >
-      <Link href={`/packages/${id}`} className="relative block h-48 shrink-0 overflow-hidden bg-base-200">
-        {image && !imageFailed ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={image}
-            alt={pkg.name || "Catering package"}
-            onError={() => setImageFailed(true)}
-            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-base-200 via-base-100 to-secondary/20 text-primary">
-            <Icon name="utensils" className="h-12 w-12 opacity-50" />
-          </div>
-        )}
+      <Link
+        href={`/packages/${id}`}
+        className="relative block aspect-[16/10] w-full shrink-0 overflow-hidden bg-base-200"
+      >
+        <SmartImage
+          src={image}
+          alt={pkg.name || "Catering package"}
+          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+          icon="utensils"
+          iconClassName="h-12 w-12 opacity-50"
+        />
         <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
           <span className="badge badge-secondary border-none text-xs font-medium shadow-sm">
             {categoryName}
@@ -63,7 +64,16 @@ export default function PackageCard({ pkg, index = 0 }) {
           </h3>
         </div>
 
-        <p className="mt-2 text-sm leading-relaxed text-base-content/65">
+        <div className="mt-2">
+          <RatingStars
+            rating={averageRating}
+            size="xs"
+            showValue
+            count={reviewCount}
+          />
+        </div>
+
+        <p className="mt-2 flex-1 text-sm leading-relaxed text-base-content/65">
           {truncate(pkg.description, 110) || "A thoughtfully prepared catering package for your next event."}
         </p>
 

@@ -6,9 +6,13 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
+import PackageReviews from "@/components/packages/PackageReviews";
+import Avatar from "@/components/ui/Avatar";
 import EmptyState from "@/components/ui/EmptyState";
 import Icon from "@/components/ui/Icon";
 import Modal from "@/components/ui/Modal";
+import { RatingStars } from "@/components/ui/RatingStars";
+import SmartImage from "@/components/ui/SmartImage";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { apiFetch } from "@/lib/api";
@@ -17,8 +21,9 @@ import {
   formatDate,
   getCategoryName,
   getEntityId,
-  getInitials,
   getManagerName,
+  getRatingValue,
+  getReviewCount,
 } from "@/lib/format";
 import { normalizeRole } from "@/lib/validation";
 
@@ -27,7 +32,6 @@ const INPUT_DATE_MIN = new Date(Date.now() + 24 * 60 * 60 * 1000)
   .slice(0, 10);
 
 function MenuItemCard({ item, index }) {
-  const [imageFailed, setImageFailed] = useState(false);
   const image = item.image || "";
 
   return (
@@ -36,22 +40,15 @@ function MenuItemCard({ item, index }) {
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.15 }}
       transition={{ duration: 0.3, delay: Math.min(index * 0.04, 0.2) }}
-      className="flex h-full gap-4 rounded-box border border-base-300 bg-base-100 p-4 shadow-sm"
+      className="flex h-full gap-4 rounded-box border border-base-300 bg-base-100 p-4 shadow-sm transition-shadow hover:shadow-lg"
     >
       <div className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-base-200">
-        {image && !imageFailed ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={image}
-            alt={item.name || "Menu item"}
-            onError={() => setImageFailed(true)}
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center text-primary/50">
-            <Icon name="utensils" className="h-7 w-7" />
-          </div>
-        )}
+        <SmartImage
+          src={image}
+          alt={item.name || "Menu item"}
+          icon="utensils"
+          iconClassName="h-7 w-7"
+        />
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
@@ -299,7 +296,6 @@ export default function PackageDetail({ packageId }) {
   const [pkg, setPkg] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [imageFailed, setImageFailed] = useState(false);
   const [bookingOpen, setBookingOpen] = useState(false);
 
   useEffect(() => {
@@ -394,7 +390,8 @@ export default function PackageDetail({ packageId }) {
   const manager = pkg.manager || {};
   const managerName = pkg.businessName || pkg.managerName || getManagerName(manager);
   const contactName = pkg.managerName || manager.name || "";
-  const managerInitials = getInitials(managerName);
+  const averageRating = getRatingValue(pkg);
+  const reviewCount = getReviewCount(pkg);
 
   return (
     <main className="flex-1 bg-base-200">
@@ -416,21 +413,14 @@ export default function PackageDetail({ packageId }) {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4 }}
-            className="relative h-72 overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm sm:h-[430px]"
+            className="relative aspect-[16/10] w-full overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm"
           >
-            {image && !imageFailed ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={image}
-                alt={pkg.name || "Catering package"}
-                onError={() => setImageFailed(true)}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-base-200 via-base-100 to-secondary/20 text-primary">
-                <Icon name="utensils" className="h-16 w-16 opacity-40" />
-              </div>
-            )}
+            <SmartImage
+              src={image}
+              alt={pkg.name || "Catering package"}
+              icon="utensils"
+              iconClassName="h-16 w-16 opacity-40"
+            />
             <div className="absolute left-4 top-4 flex flex-wrap gap-2">
               <span className="badge badge-secondary border-none font-medium shadow-sm">
                 {getCategoryName(pkg.category)}
@@ -460,7 +450,15 @@ export default function PackageDetail({ packageId }) {
             <h1 className="mt-4 font-serif text-3xl font-semibold leading-tight tracking-tight text-primary sm:text-4xl">
               {pkg.name || "Catering package"}
             </h1>
-            <p className="mt-4 text-sm leading-relaxed text-base-content/70">
+            <div className="mt-3">
+              <RatingStars
+                rating={averageRating}
+                size="md"
+                showValue
+                count={reviewCount}
+              />
+            </div>
+            <p className="mt-3 text-sm leading-relaxed text-base-content/70">
               {pkg.description || "A thoughtfully prepared catering package for your event."}
             </p>
 
@@ -505,18 +503,13 @@ export default function PackageDetail({ packageId }) {
                 Provided by
               </p>
               <div className="mt-3 flex items-start gap-3">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary text-sm font-semibold text-primary-content">
-                  {manager.businessImage || manager.image ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={manager.businessImage || manager.image}
-                      alt={managerName}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    managerInitials
-                  )}
-                </div>
+                <Avatar
+                  user={{
+                    name: managerName,
+                    image: manager.businessImage || manager.image || "",
+                  }}
+                  size="md"
+                />
                 <div className="min-w-0">
                   <p className="font-semibold text-base-content">{managerName}</p>
                   {manager.businessDescription ? (
@@ -611,6 +604,12 @@ export default function PackageDetail({ packageId }) {
               </div>
             </div>
           </section>
+
+        <PackageReviews
+          packageId={packageId}
+          initialRating={averageRating}
+          initialCount={reviewCount}
+        />
 
         <div className="mt-10 rounded-box border border-base-300 bg-base-100 p-5 text-xs leading-relaxed text-base-content/55">
           Last updated: {formatDate(pkg.updatedAt || pkg.createdAt)}. Estimated totals in the
