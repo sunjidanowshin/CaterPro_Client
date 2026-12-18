@@ -7,8 +7,10 @@ import { toast } from "sonner";
 import CategoryCard from "@/components/public/CategoryCard";
 import PackageCard from "@/components/public/PackageCard";
 import SectionHeading from "@/components/public/SectionHeading";
+import Avatar from "@/components/ui/Avatar";
 import EmptyState from "@/components/ui/EmptyState";
 import Icon from "@/components/ui/Icon";
+import { RatingStars } from "@/components/ui/RatingStars";
 import { PackageCardSkeleton } from "@/components/ui/Skeleton";
 import { apiFetch } from "@/lib/api";
 import { getItems } from "@/lib/format";
@@ -59,27 +61,6 @@ const FEATURES = [
   },
 ];
 
-const TESTIMONIALS = [
-  {
-    quote:
-      "CaterPro turned a stressful wedding planning week into something I could actually enjoy. The menu details and status updates were a lifesaver.",
-    name: "Amelia R.",
-    role: "Wedding host",
-  },
-  {
-    quote:
-      "We found a caterer for our office launch in under ten minutes. The pricing was clear and the booking updates kept everyone in the loop.",
-    name: "Daniel K.",
-    role: "Operations lead",
-  },
-  {
-    quote:
-      "The guest count and menu breakdown made comparing packages so easy. I knew exactly what we were ordering before we committed.",
-    name: "Sofia M.",
-    role: "Birthday organizer",
-  },
-];
-
 function Reveal({ children, delay = 0, className = "" }) {
   return (
     <motion.div
@@ -97,6 +78,7 @@ function Reveal({ children, delay = 0, className = "" }) {
 export default function HomePage() {
   const [featured, setFeatured] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [featuredReviews, setFeaturedReviews] = useState([]);
   const [featuredLoading, setFeaturedLoading] = useState(true);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [featuredError, setFeaturedError] = useState("");
@@ -136,6 +118,34 @@ export default function HomePage() {
     loadFeatured();
     return () => controller.abort();
   }, [featuredToken]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadFeaturedReviews() {
+      try {
+        const response = await apiFetch("/reviews/featured", {
+          auth: false,
+          signal: controller.signal,
+        });
+
+        if (controller.signal.aborted) {
+          return;
+        }
+
+        setFeaturedReviews(getItems(response).slice(0, 6));
+      } catch (error) {
+        if (error?.name === "AbortError" || controller.signal.aborted) {
+          return;
+        }
+
+        setFeaturedReviews([]);
+      }
+    }
+
+    loadFeaturedReviews();
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -206,8 +216,9 @@ export default function HomePage() {
                 Browse Packages
                 <Icon name="arrowRight" className="h-5 w-5" />
               </Link>
-              <Link href="/register" className="btn btn-outline btn-primary btn-lg font-medium">
-                Plan Your Event
+              <Link href="/partner" className="btn btn-outline btn-primary btn-lg font-medium">
+                Become a Partner
+                <Icon name="briefcase" className="h-5 w-5" />
               </Link>
             </div>
 
@@ -359,7 +370,7 @@ export default function HomePage() {
           <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {STEPS.map((step, index) => (
               <Reveal key={step.title} delay={index * 0.08}>
-                <article className="relative flex h-full flex-col rounded-box border border-base-300 bg-base-100 p-6 shadow-sm">
+                <article className="relative flex h-full flex-col rounded-box border border-base-300 bg-base-100 p-6 shadow-sm transition-shadow hover:shadow-lg">
                   <div className="flex items-center justify-between">
                     <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-primary-content">
                       <Icon name={step.icon} className="h-5 w-5" />
@@ -446,7 +457,7 @@ export default function HomePage() {
             <div className="grid gap-4 sm:grid-cols-2">
               {FEATURES.map((feature, index) => (
                 <Reveal key={feature.title} delay={index * 0.08}>
-                  <article className="flex h-full flex-col rounded-box border border-base-300 bg-base-100 p-5 shadow-sm">
+                  <article className="flex h-full flex-col rounded-box border border-base-300 bg-base-100 p-5 shadow-sm transition-shadow hover:shadow-lg">
                     <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-secondary/20 text-primary">
                       <Icon name={feature.icon} className="h-5 w-5" />
                     </span>
@@ -464,38 +475,49 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="bg-base-100 py-16 sm:py-20">
-        <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
-          <Reveal>
-            <SectionHeading
-              eyebrow="Kind words"
-              title="Loved by hosts and planners"
-              description="A few notes from people who let CaterPro handle the food."
-            />
-          </Reveal>
+      {featuredReviews.length > 0 ? (
+        <section className="bg-base-100 py-16 sm:py-20">
+          <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
+            <Reveal>
+              <SectionHeading
+                eyebrow="Kind words"
+                title="Loved by hosts and planners"
+                description="Real feedback from customers who let CaterPro handle the food."
+              />
+            </Reveal>
 
-          <div className="mt-10 grid gap-6 lg:grid-cols-3">
-            {TESTIMONIALS.map((testimonial, index) => (
-              <Reveal key={testimonial.name} delay={index * 0.08}>
-                <figure className="flex h-full flex-col rounded-box border border-base-300 bg-base-100 p-6 shadow-sm">
-                  <div className="flex gap-1 text-secondary" aria-label="5 out of 5 stars">
-                    {Array.from({ length: 5 }).map((_, starIndex) => (
-                      <Icon key={starIndex} name="star" className="h-4 w-4 fill-current" />
-                    ))}
-                  </div>
-                  <blockquote className="mt-4 flex-1 text-sm leading-relaxed text-base-content/75">
-                    &ldquo;{testimonial.quote}&rdquo;
-                  </blockquote>
-                  <figcaption className="mt-5 border-t border-base-300 pt-4">
-                    <p className="font-semibold text-base-content">{testimonial.name}</p>
-                    <p className="text-xs text-base-content/55">{testimonial.role}</p>
-                  </figcaption>
-                </figure>
-              </Reveal>
-            ))}
+            <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {featuredReviews.map((review, index) => {
+                const customerName = review.customerName || review.name || "Verified customer";
+                const customerImage = review.customerImage || review.image || "";
+
+                return (
+                  <Reveal key={review._id || review.id || index} delay={index * 0.08} className="h-full">
+                    <figure className="flex h-full flex-col rounded-box border border-base-300 bg-base-100 p-6 shadow-sm transition-shadow hover:shadow-lg">
+                      <RatingStars rating={Number(review.rating) || 0} size="sm" />
+                      <blockquote className="mt-4 flex-1 text-sm leading-relaxed text-base-content/75">
+                        &ldquo;{review.comment || "A wonderful catering experience."}&rdquo;
+                      </blockquote>
+                      <figcaption className="mt-5 flex items-center gap-3 border-t border-base-300 pt-4">
+                        <Avatar
+                          user={{ name: customerName, image: customerImage }}
+                          size="sm"
+                        />
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-base-content">{customerName}</p>
+                          <p className="truncate text-xs text-base-content/55">
+                            {review.packageName || "CaterPro customer"}
+                          </p>
+                        </div>
+                      </figcaption>
+                    </figure>
+                  </Reveal>
+                );
+              })}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      ) : null}
 
       <section className="bg-base-100 pb-16 sm:pb-20">
         <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
@@ -519,8 +541,9 @@ export default function HomePage() {
                   </p>
                 </div>
                 <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-                  <Link href="/register" className="btn btn-secondary font-medium">
+                  <Link href="/partner" className="btn btn-secondary font-medium">
                     Become a Partner
+                    <Icon name="arrowRight" className="h-4 w-4" />
                   </Link>
                   <Link href="/contact" className="btn btn-outline border-primary-content/40 font-medium text-primary-content hover:border-secondary hover:bg-secondary hover:text-secondary-content">
                     Talk to us
