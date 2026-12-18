@@ -4,11 +4,14 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import Icon from "@/components/ui/Icon";
+import Logo from "@/components/ui/Logo";
+import { apiFetch } from "@/lib/api";
 
 const QUICK_LINKS = [
   { href: "/", label: "Home" },
   { href: "/packages", label: "Packages" },
   { href: "/about", label: "About Us" },
+  { href: "/partner", label: "Become a Partner" },
   { href: "/contact", label: "Contact" },
 ];
 
@@ -21,18 +24,37 @@ const ACCOUNT_LINKS = [
 export default function Footer() {
   const [email, setEmail] = useState("");
   const [subscribed, setSubscribed] = useState(false);
+  const [subscribing, setSubscribing] = useState(false);
 
-  function handleSubscribe(event) {
+  async function handleSubscribe(event) {
     event.preventDefault();
+    const trimmedEmail = email.trim();
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    if (subscribing) {
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       toast.error("Please enter a valid email address.");
       return;
     }
 
-    setSubscribed(true);
-    setEmail("");
-    toast.success("You are on the list. Catering inspiration is on its way.");
+    setSubscribing(true);
+
+    try {
+      await apiFetch("/newsletter", {
+        method: "POST",
+        body: { email: trimmedEmail },
+        auth: false,
+      });
+      setSubscribed(true);
+      setEmail("");
+      toast.success("You are on the list. Catering inspiration is on its way.");
+    } catch (error) {
+      toast.error(error.message || "Could not subscribe right now. Please try again.");
+    } finally {
+      setSubscribing(false);
+    }
   }
 
   return (
@@ -40,14 +62,7 @@ export default function Footer() {
       <div className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 lg:py-16">
         <div className="grid gap-10 lg:grid-cols-[1.4fr_0.7fr_0.7fr_1.2fr]">
           <div>
-            <Link href="/" className="inline-flex items-center gap-2">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-secondary text-sm font-bold text-secondary-content">
-                CP
-              </span>
-              <span className="font-serif text-2xl font-semibold tracking-tight text-neutral-content">
-                CaterPro
-              </span>
-            </Link>
+            <Logo tone="light" size="md" />
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-neutral-content/70">
               Thoughtful catering, planned simply. Discover menus, book trusted
               caterers, and manage every event in one place.
@@ -135,18 +150,35 @@ export default function Footer() {
                   id="newsletter-email"
                   type="email"
                   value={email}
-                  onChange={(event) => setEmail(event.target.value)}
+                  onChange={(event) => {
+                    setEmail(event.target.value);
+                    if (subscribed) {
+                      setSubscribed(false);
+                    }
+                  }}
                   placeholder="you@example.com"
-                  className="input join-item w-full border-neutral-content/20 bg-neutral-content/10 text-sm text-neutral-content placeholder:text-neutral-content/40"
+                  disabled={subscribing}
+                  className="input join-item w-full border-neutral-content/20 bg-neutral-content/10 text-sm text-neutral-content placeholder:text-neutral-content/40 focus:border-secondary focus:outline-none"
                   required
                 />
-                <button type="submit" className="btn btn-secondary join-item btn-sm sm:btn-md">
-                  <Icon name="arrowRight" className="h-4 w-4" />
+                <button
+                  type="submit"
+                  disabled={subscribing}
+                  className="btn btn-secondary join-item btn-sm font-semibold sm:btn-md"
+                  aria-label="Subscribe to the newsletter"
+                >
+                  {subscribing ? (
+                    <span className="loading loading-spinner loading-xs" />
+                  ) : (
+                    <Icon name="send" className="h-4 w-4" />
+                  )}
                   <span className="sr-only">Subscribe</span>
                 </button>
               </div>
               {subscribed ? (
-                <p className="text-xs text-secondary">Thanks for subscribing.</p>
+                <p className="text-xs text-secondary" role="status">
+                  Thanks for subscribing. You are on the list.
+                </p>
               ) : null}
             </form>
 
