@@ -1,0 +1,233 @@
+export function getItems(response) {
+  if (Array.isArray(response)) {
+    return response;
+  }
+
+  if (Array.isArray(response?.items)) {
+    return response.items;
+  }
+
+  if (Array.isArray(response?.data)) {
+    return response.data;
+  }
+
+  if (Array.isArray(response?.data?.items)) {
+    return response.data.items;
+  }
+
+  return [];
+}
+
+export function getEntity(response, key) {
+  if (!response) {
+    return null;
+  }
+
+  if (key && response[key]) {
+    return response[key];
+  }
+
+  if (response.data?.[key]) {
+    return response.data[key];
+  }
+
+  return response.data || response;
+}
+
+export function formatCurrency(value) {
+  const amount = Number(value);
+
+  if (!Number.isFinite(amount)) {
+    return "$0";
+  }
+
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
+export function formatDate(value, options = {}) {
+  if (!value) {
+    return "Not set";
+  }
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Not set";
+  }
+
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    ...options,
+  }).format(date);
+}
+
+export function formatDateTime(value) {
+  if (!value) {
+    return "Not set";
+  }
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Not set";
+  }
+
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+}
+
+export function formatDateInput(value) {
+  if (!value) {
+    return "";
+  }
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+
+  return date.toISOString().slice(0, 10);
+}
+
+export function getInitials(name) {
+  if (!name) {
+    return "CP";
+  }
+
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+
+  if (parts.length === 0) {
+    return "CP";
+  }
+
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+export function titleCase(value) {
+  if (!value) {
+    return "Unknown";
+  }
+
+  return String(value)
+    .replace(/[_-]+/g, " ")
+    .replace(/\b\w/g, (character) => character.toUpperCase());
+}
+
+export function getStatusTone(status) {
+  switch (status) {
+    case "accepted":
+    case "confirmed":
+    case "active":
+    case "published":
+    case "paid":
+    case "completed":
+      return "success";
+    case "pending":
+    case "pending_payment":
+    case "preparation":
+    case "draft":
+      return "warning";
+    case "in_progress":
+    case "upcoming":
+      return "info";
+    case "rejected":
+    case "cancelled":
+    case "inactive":
+    case "blocked":
+    case "hidden":
+    case "failed":
+      return "error";
+    default:
+      return "neutral";
+  }
+}
+
+export function canCancelBooking(booking) {
+  return ["pending", "accepted"].includes(booking?.status);
+}
+
+export function getBookingStatusStep(status) {
+  switch (status) {
+    case "pending":
+      return 0;
+    case "accepted":
+    case "confirmed":
+      return 1;
+    case "preparation":
+      return 2;
+    case "in_progress":
+      return 3;
+    case "completed":
+      return 4;
+    default:
+      return 0;
+  }
+}
+
+export function getCategoryName(category) {
+  if (!category) {
+    return "Uncategorized";
+  }
+
+  if (typeof category === "string") {
+    return category;
+  }
+
+  return category.name || category.title || "Uncategorized";
+}
+
+export function getCategoryId(category) {
+  if (!category) {
+    return "";
+  }
+
+  if (typeof category === "string") {
+    return category;
+  }
+
+  return category._id || category.id || "";
+}
+
+export function getEntityId(entity) {
+  return entity?._id || entity?.id || "";
+}
+
+export function getManagerName(manager) {
+  if (!manager) {
+    return "CaterPro partner";
+  }
+
+  if (typeof manager === "string") {
+    return "CaterPro partner";
+  }
+
+  return manager.businessName || manager.name || "CaterPro partner";
+}
+
+export function truncate(value, length = 140) {
+  if (!value) {
+    return "";
+  }
+
+  if (value.length <= length) {
+    return value;
+  }
+
+  return `${value.slice(0, length).trim()}...`;
+}
