@@ -282,6 +282,58 @@ export function getCategoryId(category) {
   return category._id || category.id || "";
 }
 
+function readImageValue(value) {
+  if (typeof value === "string") {
+    return value.trim();
+  }
+
+  if (value && typeof value === "object") {
+    return readImageValue(
+      value.url || value.src || value.secure_url || value.path || value.image,
+    );
+  }
+
+  return "";
+}
+
+export function getCategoryImage(category) {
+  if (!category || typeof category === "string") {
+    return "";
+  }
+
+  return readImageValue(
+    category.image ||
+      category.imageUrl ||
+      category.photo ||
+      category.coverImage ||
+      category.thumbnail,
+  );
+}
+
+export function getPackageImage(pkg) {
+  if (!pkg) {
+    return "";
+  }
+
+  const ownImage = readImageValue(
+    pkg.image ||
+      pkg.imageUrl ||
+      pkg.photo ||
+      pkg.coverImage ||
+      pkg.thumbnail ||
+      pkg.picture,
+  );
+
+  if (ownImage) {
+    return ownImage;
+  }
+
+  return (
+    readImageValue(pkg.categoryImage || pkg.categoryImageUrl) ||
+    getCategoryImage(pkg.category)
+  );
+}
+
 export function getEntityId(entity) {
   return entity?._id || entity?.id || "";
 }
