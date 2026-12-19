@@ -20,12 +20,14 @@ import {
   getEntityId,
   getItems,
 } from "@/lib/format";
+import { getStats, pickNumber } from "@/lib/stats";
 
 const ACTIVE_STATUSES = ["pending", "confirmed", "preparation", "in_progress"];
 const CONFIRMED_STATUSES = ["confirmed", "preparation", "in_progress"];
 
 export default function CustomerOverview({ user }) {
   const [bookings, setBookings] = useState([]);
+  const [stats, setStats] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadToken, setReloadToken] = useState(0);
@@ -35,22 +37,32 @@ export default function CustomerOverview({ user }) {
 
     async function loadBookings() {
       try {
-        const response = await apiFetch("/bookings/my?limit=100", {
-          signal: controller.signal,
-        });
+        const [bookingsResult, statsResult] = await Promise.allSettled([
+          apiFetch("/bookings/my?limit=100", { signal: controller.signal }),
+          apiFetch("/stats/customer", { signal: controller.signal }),
+        ]);
 
         if (controller.signal.aborted) {
           return;
         }
 
-        setBookings(getItems(response));
-      } catch (fetchError) {
-        if (fetchError?.name === "AbortError" || controller.signal.aborted) {
-          return;
+        if (statsResult.status === "fulfilled") {
+          setStats(getStats(statsResult.value));
+        } else {
+          setStats({});
         }
 
-        setError(fetchError.message || "Could not load your bookings.");
-        toast.error(fetchError.message || "Could not load your bookings.");
+        if (bookingsResult.status === "rejected") {
+          const fetchError = bookingsResult.reason;
+          if (fetchError?.name === "AbortError") {
+            return;
+          }
+
+          setError(fetchError.message || "Could not load your bookings.");
+          toast.error(fetchError.message || "Could not load your bookings.");
+        } else {
+          setBookings(getItems(bookingsResult.value));
+        }
       } finally {
         if (!controller.signal.aborted) {
           setLoading(false);
@@ -68,9 +80,35 @@ export default function CustomerOverview({ user }) {
     CONFIRMED_STATUSES.includes(booking.status),
   );
   const completedBookings = bookings.filter((booking) => booking.status === "completed");
-  const totalPaid = bookings
+  const computedPaid = bookings
     .filter((booking) => booking.paymentStatus === "paid")
     .reduce((sum, booking) => sum + (Number(booking.totalAmount) || 0), 0);
+
+  const pendingCount = pickNumber(
+    stats,
+    ["pendingBookings", "pending"],
+    pendingBookings.length,
+  );
+  const confirmedCount = pickNumber(
+    stats,
+    ["confirmedBookings", "confirmed", "activeBookings"],
+    confirmedBookings.length,
+  );
+  const completedCount = pickNumber(
+    stats,
+    ["completedBookings", "completedEvents", "completed"],
+    completedBookings.length,
+  );
+  const totalBookingsCount = pickNumber(
+    stats,
+    ["totalBookings", "bookings", "total"],
+    totalBookings,
+  );
+  const totalPaid = pickNumber(
+    stats,
+    ["totalPaid", "totalSpent", "totalRevenue", "paidAmount", "revenue"],
+    computedPaid,
+  );
 
   const activeBookings = bookings.filter((booking) =>
     ACTIVE_STATUSES.includes(booking.status),
@@ -101,22 +139,27 @@ export default function CustomerOverview({ user }) {
           Array.from({ length: 5 }).map((_, index) => <StatCardSkeleton key={index} />)
         ) : (
           <>
-            <StatCard label="Total bookings" value={totalBookings} icon="calendar" accent="primary" />
+            <StatCard
+              label="Total bookings"
+              value={totalBookingsCount}
+              icon="calendar"
+              accent="primary"
+            />
             <StatCard
               label="Pending requests"
-              value={pendingBookings.length}
+              value={pendingCount}
               icon="clock"
               accent="warning"
             />
             <StatCard
               label="Confirmed bookings"
-              value={confirmedBookings.length}
+              value={confirmedCount}
               icon="shield"
               accent="info"
             />
             <StatCard
               label="Completed events"
-              value={completedBookings.length}
+              value={completedCount}
               icon="check"
               accent="success"
             />
@@ -267,6 +310,13 @@ export default function CustomerOverview({ user }) {
               >
                 <Icon name="package" className="h-4 w-4" />
                 Explore packages
+              </Link>
+              <Link
+                href="/dashboard/customer/payments"
+                className="btn btn-outline btn-primary btn-sm justify-start font-medium"
+              >
+                <Icon name="wallet" className="h-4 w-4" />
+                Payment history
               </Link>
               <Link
                 href="/dashboard/customer/profile"
