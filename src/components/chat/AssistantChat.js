@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import Icon from "@/components/ui/Icon";
-import { apiFetch } from "@/lib/api";
+
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/+$/, "");
 
 const STARTER_QUESTIONS = [
   "Birthday party for 80 guests, budget 40,000 BDT",
@@ -11,8 +12,12 @@ const STARTER_QUESTIONS = [
   "How do I book a caterer on CaterPro?",
 ];
 
-const FRIENDLY_ERROR =
-  "I'm having trouble connecting to the kitchen right now. Please check your connection and try again.";
+const NETWORK_ERROR =
+  "I couldn't reach the catering service. Please check your internet connection and try again.";
+const SERVER_ERROR =
+  "The kitchen service had a problem handling that request. Please try again in a moment.";
+const CONFIG_ERROR =
+  "The CaterPro Assistant is not configured right now. Please try again later.";
 
 export default function AssistantChat({ userName = "" }) {
   const [open, setOpen] = useState(false);
@@ -55,28 +60,100 @@ export default function AssistantChat({ userName = "" }) {
     setSending(true);
     setError("");
 
+    const endpoint = `${API_BASE}/ai/chat`;
+    const currentMessage = conversation[conversation.length - 1];
+    const history = conversation
+      .slice(0, -1)
+      .slice(-20)
+      .map((message) => ({
+        role: message.role,
+        content: message.content,
+      }));
+
     try {
-      const response = await apiFetch("/ai/chat", {
-        method: "POST",
-        auth: false,
-        body: {
-          messages: conversation.map((message) => ({
-            role: message.role,
-            content: message.content,
-          })),
-        },
-      });
-      const payload =
-        response?.data && typeof response.data === "object" ? response.data : response;
-      const reply = String(payload?.reply ?? payload?.data?.reply ?? "").trim();
+      if (!API_BASE) {
+        console.error(
+          "[AssistantChat] NEXT_PUBLIC_API_URL is not configured; cannot call /ai/chat.",
+        );
+        setError(CONFIG_ERROR);
+        return;
+      }
+
+      if (!currentMessage || currentMessage.role !== "user") {
+        console.error("[AssistantChat] Cannot send chat: last message is not a user message.");
+        setError(SERVER_ERROR);
+        return;
+      }
+
+      let response;
+
+      try {
+        response = await fetch(endpoint, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            message: currentMessage.content,
+            history,
+          }),
+          cache: "no-store",
+        });
+      } catch (networkError) {
+        console.error(
+          `[AssistantChat] Network error calling ${endpoint}:`,
+          networkError?.message || networkError,
+        );
+        setError(NETWORK_ERROR);
+        return;
+      }
+
+      const rawBody = await response.text();
+      let payload = null;
+
+      try {
+        payload = rawBody ? JSON.parse(rawBody) : null;
+      } catch {
+        payload = null;
+      }
+
+      if (!response.ok) {
+        const serverMessage =
+          payload?.error ||
+          payload?.message ||
+          payload?.data?.error ||
+          payload?.data?.message ||
+          rawBody.slice(0, 300) ||
+          response.statusText ||
+          "Unknown server error";
+
+        console.error(
+          `[AssistantChat] /ai/chat failed with status ${response.status}: ${serverMessage}`,
+        );
+        setError(`${SERVER_ERROR} (HTTP ${response.status})`);
+        return;
+      }
+
+      const payloadData =
+        payload?.data && typeof payload.data === "object" ? payload.data : payload;
+      const reply = String(payloadData?.reply ?? payload?.reply ?? "").trim();
 
       if (!reply) {
-        throw new Error("empty reply");
+        console.error(
+          "[AssistantChat] /ai/chat returned no reply field:",
+          rawBody.slice(0, 300),
+        );
+        setError(SERVER_ERROR);
+        return;
       }
 
       setMessages([...conversation, { role: "assistant", content: reply }]);
-    } catch {
-      setError(FRIENDLY_ERROR);
+    } catch (error) {
+      console.error(
+        `[AssistantChat] Unexpected error calling /ai/chat:`,
+        error?.message || error,
+      );
+      setError(SERVER_ERROR);
     } finally {
       sendingRef.current = false;
       setSending(false);
