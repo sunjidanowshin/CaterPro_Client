@@ -3,6 +3,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
+import {
+  MonthlyRevenueChart,
+  PopularPackagesChart,
+  StatusDistributionChart,
+} from "@/components/charts/StatsCharts";
 import EmptyState from "@/components/ui/EmptyState";
 import Icon from "@/components/ui/Icon";
 import PageHeader from "@/components/ui/PageHeader";
@@ -17,6 +22,16 @@ import {
   getEntityId,
   getItems,
 } from "@/lib/format";
+import {
+  deriveMonthlyRevenue,
+  derivePopularPackages,
+  deriveStatusDistribution,
+  getStats,
+  normalizeMonthlyRevenue,
+  normalizePopularPackages,
+  normalizeStatusDistribution,
+  pickNumber,
+} from "@/lib/stats";
 
 const CONFIRMED_STATUSES = ["confirmed", "preparation", "in_progress"];
 
@@ -24,6 +39,7 @@ export default function ManagerOverview({ user }) {
   const [packagesTotal, setPackagesTotal] = useState(0);
   const [bookings, setBookings] = useState([]);
   const [bookingsTotal, setBookingsTotal] = useState(0);
+  const [stats, setStats] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadToken, setReloadToken] = useState(0);
@@ -33,28 +49,55 @@ export default function ManagerOverview({ user }) {
 
     async function loadOverview() {
       try {
-        const [packagesResponse, bookingsResponse] = await Promise.all([
+        const [packagesResult, bookingsResult, statsResult] = await Promise.allSettled([
           apiFetch("/packages/mine?limit=100", { signal: controller.signal }),
           apiFetch("/manager/bookings?limit=100", { signal: controller.signal }),
+          apiFetch("/stats/manager", { signal: controller.signal }),
         ]);
 
         if (controller.signal.aborted) {
           return;
         }
 
-        const packageItems = getItems(packagesResponse);
-        const bookingItems = getItems(bookingsResponse);
-
-        setPackagesTotal(Number(packagesResponse?.total ?? packageItems.length));
-        setBookingsTotal(Number(bookingsResponse?.total ?? bookingItems.length));
-        setBookings(bookingItems);
-      } catch (fetchError) {
-        if (fetchError?.name === "AbortError" || controller.signal.aborted) {
-          return;
+        if (statsResult.status === "fulfilled") {
+          setStats(getStats(statsResult.value));
+        } else {
+          setStats({});
         }
 
-        setError(fetchError.message || "Could not load your dashboard overview.");
-        toast.error(fetchError.message || "Could not load your dashboard overview.");
+        if (packagesResult.status === "fulfilled") {
+          const packageItems = getItems(packagesResult.value);
+          setPackagesTotal(Number(packagesResult.value?.total ?? packageItems.length));
+        }
+
+        if (bookingsResult.status === "fulfilled") {
+          const bookingItems = getItems(bookingsResult.value);
+          setBookingsTotal(Number(bookingsResult.value?.total ?? bookingItems.length));
+          setBookings(bookingItems);
+        }
+
+        let nextError = "";
+
+        if (packagesResult.status === "rejected") {
+          const fetchError = packagesResult.reason;
+          if (fetchError?.name !== "AbortError") {
+            nextError = fetchError?.message || "Could not load your package summary.";
+          }
+        }
+
+        if (bookingsResult.status === "rejected") {
+          const fetchError = bookingsResult.reason;
+          if (fetchError?.name !== "AbortError") {
+            nextError = fetchError?.message || "Could not load your booking summary.";
+          }
+        }
+
+        if (nextError) {
+          setError(nextError);
+          toast.error(nextError);
+        } else {
+          setError("");
+        }
       } finally {
         if (!controller.signal.aborted) {
           setLoading(false);
@@ -71,7 +114,7 @@ export default function ManagerOverview({ user }) {
   );
   const completedEvents = bookings.filter((booking) => booking.status === "completed");
   const paidBookings = bookings.filter((booking) => booking.paymentStatus === "paid");
-  const totalRevenueReceived = paidBookings.reduce(
+  const computedRevenue = paidBookings.reduce(
     (sum, booking) => sum + (Number(booking.totalAmount) || 0),
     0,
   );
@@ -81,6 +124,50 @@ export default function ManagerOverview({ user }) {
   const recentRequests = [...bookings]
     .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
     .slice(0, 5);
+
+  const packagesCount = pickNumber(stats, ["totalPackages", "packages"], packagesTotal);
+  const totalBookingsCount = pickNumber(stats, ["totalBookings", "bookings"], bookingsTotal);
+  const confirmedCount = pickNumber(
+    stats,
+    ["confirmedBookings", "confirmed"],
+    confirmedBookings.length,
+  );
+  const completedCount = pickNumber(
+    stats,
+    ["completedBookings", "completedEvents", "completed"],
+    completedEvents.length,
+  );
+  const totalRevenue = pickNumber(
+    stats,
+    ["totalRevenue", "revenue", "totalReceived", "paidRevenue"],
+    computedRevenue,
+  );
+  const awaitingPaymentCount = pickNumber(
+    stats,
+    ["awaitingPayment", "awaitingPaymentCount", "awaitingPayments"],
+    awaitingPayment.length,
+  );
+  const successfulTransactions = pickNumber(
+    stats,
+    ["successfulTransactions", "paidPayments", "successfulPayments", "paidBookings"],
+    paidBookings.length,
+  );
+
+  const monthlyRevenue = normalizeMonthlyRevenue(stats.monthlyRevenue);
+  const monthlyData =
+    monthlyRevenue.length > 0 ? monthlyRevenue : deriveMonthlyRevenue(bookings);
+
+  const statusDistribution = normalizeStatusDistribution(stats.statusDistribution);
+  const statusData =
+    statusDistribution.length > 0
+      ? statusDistribution
+      : deriveStatusDistribution(bookings);
+
+  const popularPackages = normalizePopularPackages(stats.popularPackages);
+  const packageData =
+    popularPackages.length > 0
+      ? popularPackages
+      : derivePopularPackages(bookings);
 
   return (
     <div className="space-y-7">
@@ -103,42 +190,42 @@ export default function ManagerOverview({ user }) {
           <>
             <StatCard
               label="Total catering packages"
-              value={packagesTotal}
+              value={packagesCount}
               icon="package"
               accent="primary"
               hint="Created by your business"
             />
             <StatCard
               label="Total booking requests"
-              value={bookingsTotal}
+              value={totalBookingsCount}
               icon="calendar"
               accent="info"
               hint="All customer requests"
             />
             <StatCard
               label="Confirmed bookings"
-              value={confirmedBookings.length}
+              value={confirmedCount}
               icon="shield"
               accent="success"
               hint="Confirmed, preparing, or in progress"
             />
             <StatCard
               label="Completed events"
-              value={completedEvents.length}
+              value={completedCount}
               icon="check"
               accent="success"
               hint="Delivered catering services"
             />
             <StatCard
               label="Total revenue"
-              value={formatCurrency(totalRevenueReceived)}
+              value={formatCurrency(totalRevenue)}
               icon="wallet"
               accent="secondary"
               hint="Received from paid bookings"
             />
             <StatCard
               label="Completed events awaiting payment"
-              value={awaitingPayment.length}
+              value={awaitingPaymentCount}
               icon="clock"
               accent="warning"
               hint="Customers can pay after completion"
@@ -147,38 +234,78 @@ export default function ManagerOverview({ user }) {
         )}
       </div>
 
+      {error ? (
+        <EmptyState
+          icon="alert"
+          title="Some overview data is unavailable"
+          description={error}
+          actionLabel="Try again"
+          onAction={() => {
+            setLoading(true);
+            setError("");
+            setReloadToken((value) => value + 1);
+          }}
+        />
+      ) : (
+        <div className="grid gap-6 lg:grid-cols-2">
+          {loading ? (
+            <>
+              <div className="h-80 animate-pulse rounded-box border border-base-300 bg-base-100" />
+              <div className="h-80 animate-pulse rounded-box border border-base-300 bg-base-100" />
+            </>
+          ) : (
+            <>
+              <MonthlyRevenueChart
+                data={monthlyData}
+                description="Revenue from verified paid bookings over time."
+              />
+              <StatusDistributionChart
+                data={statusData}
+                description="Your booking requests by current status."
+              />
+            </>
+          )}
+        </div>
+      )}
+
+      {!error && (
+        <div>
+          {loading ? (
+            <div className="h-80 animate-pulse rounded-box border border-base-300 bg-base-100" />
+          ) : (
+            <PopularPackagesChart
+              data={packageData}
+              title="Popular packages"
+              description="Your catering packages with the most booking requests."
+            />
+          )}
+        </div>
+      )}
+
       <div className="grid gap-6 lg:grid-cols-[0.85fr_1.15fr]">
         <section className="rounded-box border border-base-300 bg-base-100 p-5 shadow-sm sm:p-6">
-          <div className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-secondary/20 text-primary">
-              <Icon name="wallet" className="h-4 w-4" />
-            </span>
-            <div>
-              <h2 className="font-serif text-xl font-semibold text-base-content">
-                Payment &amp; revenue overview
-              </h2>
-              <p className="text-xs text-base-content/55">Based on verified booking payment status</p>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-secondary/20 text-primary">
+                <Icon name="wallet" className="h-4 w-4" />
+              </span>
+              <div>
+                <h2 className="font-serif text-xl font-semibold text-base-content">
+                  Payment &amp; revenue overview
+                </h2>
+                <p className="text-xs text-base-content/55">Based on verified booking payment status</p>
+              </div>
             </div>
+            <Link href="/dashboard/manager/payments" className="btn btn-ghost btn-xs font-medium">
+              Payments
+              <Icon name="arrowRight" className="h-3.5 w-3.5" />
+            </Link>
           </div>
 
           {loading ? (
             <div className="mt-5 space-y-3">
               <div className="h-20 animate-pulse rounded-box bg-base-200" />
               <div className="h-20 animate-pulse rounded-box bg-base-200" />
-            </div>
-          ) : error ? (
-            <div className="mt-5">
-              <EmptyState
-                icon="alert"
-                title="Overview unavailable"
-                description={error}
-                actionLabel="Try again"
-                onAction={() => {
-                  setLoading(true);
-                  setError("");
-                  setReloadToken((value) => value + 1);
-                }}
-              />
             </div>
           ) : (
             <div className="mt-5 space-y-3">
@@ -187,7 +314,7 @@ export default function ManagerOverview({ user }) {
                   Total revenue received
                 </p>
                 <p className="mt-1 text-2xl font-semibold text-primary">
-                  {formatCurrency(totalRevenueReceived)}
+                  {formatCurrency(totalRevenue)}
                 </p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -196,7 +323,7 @@ export default function ManagerOverview({ user }) {
                     Successful transactions
                   </p>
                   <p className="mt-1 text-xl font-semibold text-base-content">
-                    {paidBookings.length}
+                    {successfulTransactions}
                   </p>
                 </div>
                 <div className="rounded-box bg-base-200/70 p-4">
@@ -204,14 +331,17 @@ export default function ManagerOverview({ user }) {
                     Awaiting payment
                   </p>
                   <p className="mt-1 text-xl font-semibold text-base-content">
-                    {awaitingPayment.length}
+                    {awaitingPaymentCount}
                   </p>
                 </div>
               </div>
-              <p className="rounded-lg bg-base-200/50 p-3 text-xs leading-relaxed text-base-content/55">
-                Payment status is updated only after verified payment. Online payment tools will be
-                added in a later step.
-              </p>
+              <Link
+                href="/dashboard/manager/payments"
+                className="btn btn-outline btn-primary btn-sm w-full font-medium"
+              >
+                <Icon name="wallet" className="h-4 w-4" />
+                View payment records
+              </Link>
             </div>
           )}
         </section>
@@ -238,10 +368,6 @@ export default function ManagerOverview({ user }) {
           <div className="mt-5 space-y-3">
             {loading ? (
               Array.from({ length: 3 }).map((_, index) => <BookingCardSkeleton key={index} />)
-            ) : error ? (
-              <p className="rounded-box border border-dashed border-base-300 p-4 text-sm text-base-content/60">
-                Recent requests could not be loaded right now.
-              </p>
             ) : recentRequests.length === 0 ? (
               <EmptyState
                 icon="calendar"
