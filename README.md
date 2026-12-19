@@ -14,6 +14,7 @@ CaterPro is a catering service management platform where customers discover menu
 - `server-only` for server-side auth helpers
 - [Framer Motion](https://motion.dev/) (`framer-motion`) for subtle reveal and hover animations
 - [Sonner](https://sonner.emilkowal.ski/) (`sonner`) for toast notifications
+- [Recharts](https://recharts.org/) (`recharts`) for analytics bar and pie charts
 - [ESLint](https://eslint.org/) (`eslint`, `eslint-config-next`) for linting
 
 ## Key features
@@ -26,26 +27,33 @@ CaterPro is a catering service management platform where customers discover menu
 - About and contact pages; the contact form posts to the backend contact endpoint with validation and toast feedback.
 - Newsletter signup in the footer posting to the newsletter endpoint with toast feedback.
 - Become a Catering Partner page with a login-required application form and success state.
+- Settings-aware navbar with a notifications bell, unread badge, dropdown list, and mark-all-read on open.
+- Floating **CaterPro Assistant** AI chat widget on public pages with starter prompts, conversation history in state, typing indicator, and friendly error handling.
+- Secure Stripe checkout return pages at `/payment/success` (verifies the session once and links back to the booking) and `/payment/cancel`.
 - Custom 404 and unauthorized pages with home/dashboard navigation.
 - SVG logo and icon used in the navbar, footer, dashboard sidebar, auth cards, and favicon.
 
 ### Customer dashboard
 
-- Overview with booking stats, recent bookings, next event, and quick links.
+- Overview with booking stats from `/stats/customer`, recent bookings, next event, and quick links.
 - Searchable package browser, bookings list with filters, cancellation for pending bookings, and status tracking.
 - Booking details with image fallbacks, issue reporting, and a star-rating review form shown only for completed and paid bookings without an existing review.
+- Pay Now checkout for completed unpaid bookings, an Awaiting Payment badge, payment info once paid, and `/dashboard/customer/payments` payment history.
+- Floating CaterPro Assistant AI chat widget on the customer dashboard.
 - Profile management form.
 
 ### Manager dashboard
 
-- Overview with package and booking metrics and recent requests.
+- Overview with `/stats/manager` metrics plus monthly revenue, booking status, and popular package charts.
+- Payments page at `/dashboard/manager/payments` with records, total received, pending amounts, awaiting payment list, and payment detail modal.
 - Full package CRUD with nested menu items and show/hide/delete confirmations.
 - Booking request accept/reject workflow, confirmed event progression, and issue reporting from booking views.
 - Business profile management.
 
 ### Admin dashboard
 
-- Overview with platform metrics, recent bookings, and shortcuts.
+- Overview with `/stats/admin` metrics, monthly revenue, status distribution, popular packages, bookings per manager charts, and an awaiting payment list.
+- Transactions page at `/dashboard/admin/transactions` with status filters, transaction detail modal, and refund confirmation.
 - Customers page with search, role tabs, and role updates.
 - Managers page with business details, email, package and booking counts, add-manager modal by email, active status toggle, details link, and a partner-requests tab with approve/reject actions.
 - Manager details page showing profile, packages, and bookings.
@@ -131,10 +139,11 @@ Main endpoints used:
 
 - Auth: BetterAuth `/api/auth/*`
 - Public: `/categories`, `/packages`, `/packages/:id`, `/reviews/featured`, `/reviews/package/:packageId`, `/contact`, `/newsletter`
-- Customer: `/bookings`, `/bookings/:id`, `/bookings/:id/report`, `/reviews/booking/:bookingId`, `/reviews`
-- Manager: `/manager/packages`, `/manager/bookings`, `/manager/profile`
+- Customer: `/bookings`, `/bookings/:id`, `/bookings/:id/report`, `/reviews/booking/:bookingId`, `/reviews`, `/payments/checkout`, `/payments/my`, `/payments/:id`, `/stats/customer`
+- Payments and AI: `POST /payments/verify`, `GET /notifications`, `PATCH /notifications/read-all`, `POST /ai/chat` (`auth: false`)
+- Manager: `/manager/packages`, `/manager/bookings`, `/manager/profile`, `/payments/manager`, `/stats/manager`
 - Partner: `/partner-requests`
-- Admin: `/admin/users`, `/admin/managers`, `/admin/managers/:id`, `/admin/partner-requests`, `/admin/partner-requests/:id/approve`, `/admin/partner-requests/:id/reject`, `/admin/reports`, `/admin/reports/:id`, `/admin/bookings/:id/flag`, `/admin/messages`
+- Admin: `/admin/users`, `/admin/managers`, `/admin/managers/:id`, `/admin/partner-requests`, `/admin/partner-requests/:id/approve`, `/admin/partner-requests/:id/reject`, `/admin/reports`, `/admin/reports/:id`, `/admin/bookings/:id/flag`, `/admin/messages`, `/admin/transactions?status=`, `PATCH /admin/transactions/:id/refund`, `/stats/admin`
 
 ## Scripts
 
