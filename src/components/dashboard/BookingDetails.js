@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import BookingReview from "@/components/dashboard/BookingReview";
 import BookingStatusTracker from "@/components/dashboard/BookingStatusTracker";
 import ReportIssueModal from "@/components/dashboard/ReportIssueModal";
+import PayNowButton from "@/components/payments/PayNowButton";
+import PaymentStatusBadge from "@/components/payments/PaymentStatusBadge";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import EmptyState from "@/components/ui/EmptyState";
 import Icon from "@/components/ui/Icon";
@@ -22,6 +24,7 @@ import {
   getBookingManagerName,
   getBookingPackageName,
 } from "@/lib/format";
+import { isAwaitingPayment } from "@/lib/payments";
 
 function extractBooking(response) {
   return response?.booking || response?.data?.booking || response?.data || response || null;
@@ -128,6 +131,19 @@ export default function BookingDetails({ bookingId }) {
   const image = booking.packageImage || "";
   const paymentStatus = booking.paymentStatus || "pending";
   const packageHref = booking.packageId ? `/packages/${booking.packageId}` : null;
+  const paymentInfo =
+    booking.payment && typeof booking.payment === "object" ? booking.payment : null;
+  const paidAt = booking.paidAt || paymentInfo?.paidAt || paymentInfo?.createdAt;
+  const paymentMethod =
+    booking.paymentMethod || paymentInfo?.paymentMethod || paymentInfo?.method;
+  const paymentReference =
+    booking.paymentId ||
+    booking.transactionId ||
+    booking.stripeSessionId ||
+    paymentInfo?._id ||
+    paymentInfo?.transactionId ||
+    paymentInfo?.sessionId;
+  const amountPaid = booking.amountPaid ?? paymentInfo?.amount ?? booking.totalAmount;
 
   return (
     <div className="space-y-6">
@@ -149,6 +165,9 @@ export default function BookingDetails({ bookingId }) {
               {packageName}
             </h1>
             <StatusBadge status={booking.status} />
+            {isAwaitingPayment(booking) ? (
+              <PaymentStatusBadge booking={booking} />
+            ) : null}
           </div>
           <p className="mt-2 text-sm text-base-content/60">
             Requested on {formatDateTime(booking.createdAt)}
@@ -156,6 +175,9 @@ export default function BookingDetails({ bookingId }) {
         </div>
 
         <div className="flex flex-wrap gap-2">
+          {isAwaitingPayment(booking) ? (
+            <PayNowButton bookingId={bookingId} className="btn-primary btn-sm" />
+          ) : null}
           <button
             type="button"
             onClick={() => setReportOpen(true)}
@@ -361,18 +383,75 @@ export default function BookingDetails({ bookingId }) {
               </div>
               <div className="flex items-center justify-between gap-4">
                 <span className="text-base-content/60">Payment status</span>
-                <StatusBadge status={paymentStatus} />
+                <PaymentStatusBadge booking={booking} />
               </div>
             </div>
             <p className="mt-4 rounded-lg bg-base-200/70 p-3 text-xs leading-relaxed text-base-content/55">
               The total booking amount is calculated by the server from the package price per person
-              and your guest count. Online payment options will be added later.
+              and your guest count.
             </p>
-            {booking.status === "completed" && paymentStatus !== "paid" ? (
-              <p className="mt-2 rounded-lg bg-warning/15 p-3 text-xs font-medium text-accent">
-                Your event is complete. This booking is marked as awaiting payment.
+            {paymentStatus === "paid" ? (
+              <div className="mt-4 rounded-box border border-success/30 bg-success/10 p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="flex items-center gap-2 text-sm font-semibold text-base-content">
+                    <Icon name="check" className="h-4 w-4 text-success" />
+                    Payment received
+                  </p>
+                  <StatusBadge status={paymentStatus} />
+                </div>
+                <dl className="mt-3 space-y-1.5 text-xs text-base-content/70">
+                  <div className="flex items-center justify-between gap-3">
+                    <dt>Amount paid</dt>
+                    <dd className="font-medium text-base-content">
+                      {formatCurrency(amountPaid)}
+                    </dd>
+                  </div>
+                  {paidAt ? (
+                    <div className="flex items-center justify-between gap-3">
+                      <dt>Paid on</dt>
+                      <dd className="font-medium text-base-content">{formatDateTime(paidAt)}</dd>
+                    </div>
+                  ) : null}
+                  {paymentMethod ? (
+                    <div className="flex items-center justify-between gap-3">
+                      <dt>Payment method</dt>
+                      <dd className="font-medium capitalize text-base-content">
+                        {String(paymentMethod).replace(/_/g, " ")}
+                      </dd>
+                    </div>
+                  ) : null}
+                  {paymentReference ? (
+                    <div className="flex items-center justify-between gap-3">
+                      <dt>Reference</dt>
+                      <dd className="max-w-[60%] truncate font-mono text-[0.7rem] text-base-content">
+                        {String(paymentReference)}
+                      </dd>
+                    </div>
+                  ) : null}
+                </dl>
+                <Link
+                  href="/dashboard/customer/payments"
+                  className="btn btn-outline btn-primary btn-sm mt-4 w-full font-medium"
+                >
+                  View payment history
+                </Link>
+              </div>
+            ) : booking.status === "completed" ? (
+              <div className="mt-4 rounded-box border border-warning/40 bg-warning/10 p-4">
+                <p className="flex items-center gap-2 text-sm font-semibold text-base-content">
+                  <Icon name="clock" className="h-4 w-4 text-accent" />
+                  Awaiting Payment
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-base-content/65">
+                  Your event is complete. Complete your payment securely online to finalize this
+                  booking.
+                </p>
+              </div>
+            ) : (
+              <p className="mt-2 rounded-lg bg-base-200/70 p-3 text-xs leading-relaxed text-base-content/55">
+                Online payment becomes available once your event is marked as completed.
               </p>
-            ) : null}
+            )}
           </section>
 
           <section className="rounded-box border border-base-300 bg-base-100 p-5 shadow-sm">

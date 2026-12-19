@@ -5,6 +5,8 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
 import BookingStatusTracker from "@/components/dashboard/BookingStatusTracker";
+import PayNowButton from "@/components/payments/PayNowButton";
+import PaymentStatusBadge from "@/components/payments/PaymentStatusBadge";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import EmptyState from "@/components/ui/EmptyState";
 import Icon from "@/components/ui/Icon";
@@ -21,6 +23,7 @@ import {
   getItems,
   titleCase,
 } from "@/lib/format";
+import { isAwaitingPayment } from "@/lib/payments";
 
 const FILTERS = [
   { value: "all", label: "All" },
@@ -202,6 +205,9 @@ export default function CustomerBookings() {
                           {packageName}
                         </h2>
                         <StatusBadge status={booking.status} />
+                        {isAwaitingPayment(booking) ? (
+                          <PaymentStatusBadge booking={booking} />
+                        ) : null}
                       </div>
                       <p className="mt-1.5 text-sm text-base-content/60">
                         {booking.eventType || "Event"} &middot; {formatDate(booking.eventDate)}
@@ -240,6 +246,9 @@ export default function CustomerBookings() {
                   </div>
 
                   <div className="mt-5 flex flex-wrap justify-end gap-2">
+                    {isAwaitingPayment(booking) ? (
+                      <PayNowButton bookingId={bookingId} className="btn-primary btn-sm" />
+                    ) : null}
                     {canCancelBooking(booking) ? (
                       <button
                         type="button"
