@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
+import AssistantChat from "@/components/chat/AssistantChat";
 import Icon from "@/components/ui/Icon";
 import Logo from "@/components/ui/Logo";
 import { authClient } from "@/lib/auth-client";
@@ -16,6 +17,7 @@ const NAVIGATION = {
     { href: "/dashboard/customer", label: "Overview", icon: "dashboard", exact: true },
     { href: "/dashboard/customer/packages", label: "Explore Packages", icon: "package" },
     { href: "/dashboard/customer/bookings", label: "My Bookings", icon: "calendar" },
+    { href: "/dashboard/customer/payments", label: "Payments", icon: "wallet" },
     { href: "/dashboard/customer/profile", label: "Profile", icon: "user" },
   ],
   manager: [
@@ -23,6 +25,7 @@ const NAVIGATION = {
     { href: "/dashboard/manager/packages", label: "My Packages", icon: "package" },
     { href: "/dashboard/manager/bookings", label: "Booking Requests", icon: "calendar" },
     { href: "/dashboard/manager/events", label: "Confirmed Events", icon: "check" },
+    { href: "/dashboard/manager/payments", label: "Payments", icon: "wallet" },
     { href: "/dashboard/manager/profile", label: "Business Profile", icon: "building" },
   ],
   admin: [
@@ -32,6 +35,7 @@ const NAVIGATION = {
     { href: "/dashboard/admin/packages", label: "Packages", icon: "package" },
     { href: "/dashboard/admin/categories", label: "Categories", icon: "list" },
     { href: "/dashboard/admin/bookings", label: "All Bookings", icon: "calendar" },
+    { href: "/dashboard/admin/transactions", label: "Transactions", icon: "wallet" },
     { href: "/dashboard/admin/reports", label: "Reports", icon: "flag" },
     { href: "/dashboard/admin/messages", label: "Messages", icon: "message" },
   ],
@@ -225,6 +229,8 @@ export default function DashboardShell({ user, children }) {
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
       </div>
+
+      {role === "customer" ? <AssistantChat userName={user?.name} /> : null}
     </div>
   );
 }
