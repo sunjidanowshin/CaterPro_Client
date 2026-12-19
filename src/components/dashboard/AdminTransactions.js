@@ -13,6 +13,7 @@ import { StatCardSkeleton, TableSkeleton } from "@/components/ui/Skeleton";
 import { apiFetch, buildQuery } from "@/lib/api";
 import { formatCurrency, formatDate, getEntityId, getItems } from "@/lib/format";
 import {
+  enrichPaymentPackageNames,
   getPaymentAmount,
   getPaymentCustomerName,
   getPaymentDate,
@@ -66,7 +67,16 @@ export default function AdminTransactions() {
           return;
         }
 
-        setTransactions(getItems(response));
+        const transactionsWithNames = await enrichPaymentPackageNames(
+          getItems(response),
+          { signal: controller.signal },
+        );
+
+        if (controller.signal.aborted) {
+          return;
+        }
+
+        setTransactions(transactionsWithNames);
       } catch (fetchError) {
         if (fetchError?.name === "AbortError" || controller.signal.aborted) {
           return;

@@ -20,6 +20,7 @@ import {
   getItems,
 } from "@/lib/format";
 import {
+  enrichPaymentPackageNames,
   getPaymentAmount,
   getPaymentCustomerName,
   getPaymentDate,
@@ -61,7 +62,14 @@ export default function ManagerPayments() {
       }
 
       if (paymentsResult.status === "fulfilled") {
-        setPayments(getItems(paymentsResult.value));
+        const paymentsWithNames = await enrichPaymentPackageNames(
+          getItems(paymentsResult.value),
+          { signal: controller.signal },
+        );
+        if (controller.signal.aborted) {
+          return;
+        }
+        setPayments(paymentsWithNames);
       } else {
         setPayments([]);
       }

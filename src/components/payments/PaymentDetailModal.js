@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { apiFetch } from "@/lib/api";
 import { formatCurrency, formatDateTime, getEntity, getEntityId } from "@/lib/format";
 import {
+  enrichPaymentPackageNames,
   getPaymentAmount,
   getPaymentBookingId,
   getPaymentCustomerName,
@@ -79,7 +80,17 @@ export default function PaymentDetailModal({ open, paymentId, onClose, title = "
           return;
         }
 
-        setPayment(extractPayment(response));
+        const loadedPayment = extractPayment(response);
+        const [paymentWithName] = await enrichPaymentPackageNames(
+          loadedPayment ? [loadedPayment] : [],
+          { signal: controller.signal },
+        );
+
+        if (controller.signal.aborted) {
+          return;
+        }
+
+        setPayment(paymentWithName || loadedPayment);
       } catch (fetchError) {
         if (fetchError?.name === "AbortError" || controller.signal.aborted) {
           return;

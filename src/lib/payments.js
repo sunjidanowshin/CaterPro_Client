@@ -1,6 +1,41 @@
+import { apiFetch } from "@/lib/api";
 import { getEntityId } from "@/lib/format";
 
 export const PAID_PAYMENT_STATUSES = ["paid", "succeeded", "success", "complete", "completed"];
+const packageNameCache = new Map();
+
+function readPaymentPackageName(payment) {
+  if (!payment || typeof payment !== "object") {
+    return "";
+  }
+
+  const candidates = [
+    payment.packageName,
+    payment.packageTitle,
+    payment.package?.name,
+    payment.package?.title,
+    payment.booking?.packageName,
+    payment.booking?.packageTitle,
+    payment.booking?.package?.name,
+    payment.booking?.package?.title,
+    payment.bookingId?.packageName,
+    payment.bookingId?.package?.name,
+    payment.metadata?.packageName,
+    payment.metadata?.package_name,
+  ];
+
+  for (const candidate of candidates) {
+    if (typeof candidate === "string" && candidate.trim()) {
+      return candidate.trim();
+    }
+  }
+
+  return "";
+}
+
+function hasExplicitPackageName(payment) {
+  return Boolean(readPaymentPackageName(payment));
+}
 
 export function isAwaitingPayment(booking) {
   return Boolean(booking) && booking.status === "completed" && booking.paymentStatus !== "paid";
@@ -55,6 +90,10 @@ export function getPaymentBookingId(payment) {
     return getEntityId(payment.booking);
   }
 
+  if (typeof payment.booking === "string") {
+    return payment.booking;
+  }
+
   return "";
 }
 
@@ -63,15 +102,73 @@ export function getPaymentPackageName(payment) {
     return "Catering booking";
   }
 
-  return (
-    payment.packageName ||
-    payment.booking?.packageName ||
-    payment.booking?.package?.name ||
-    payment.package?.name ||
-    payment.bookingId?.packageName ||
-    payment.description ||
-    "Catering booking"
-  );
+  const explicitName = readPaymentPackageName(payment);
+  if (explicitName) {
+    return explicitName;
+  }
+
+  const bookingId = getPaymentBookingId(payment);
+  if (bookingId && packageNameCache.get(bookingId)) {
+    return packageNameCache.get(bookingId);
+  }
+
+  return payment.description || "Catering booking";
+}
+
+export async function enrichPaymentPackageNames(payments, { signal } = {}) {
+  const items = Array.isArray(payments) ? payments : [];
+  const pendingBookingIds = new Set();
+
+  for (const payment of items) {
+    if (hasExplicitPackageName(payment)) {
+      continue;
+    }
+
+    const bookingId = getPaymentBookingId(payment);
+    if (bookingId && !packageNameCache.has(bookingId)) {
+      pendingBookingIds.add(bookingId);
+    }
+  }
+
+  if (pendingBookingIds.size > 0) {
+    await Promise.all(
+      [...pendingBookingIds].slice(0, 30).map(async (bookingId) => {
+        try {
+          const response = await apiFetch(`/bookings/${bookingId}`, { signal });
+          const booking =
+            response?.booking ||
+            response?.data?.booking ||
+            response?.data ||
+            response;
+          const name =
+            typeof booking?.packageName === "string" ? booking.packageName.trim() : "";
+
+          if (name) {
+            packageNameCache.set(bookingId, name);
+          }
+        } catch (error) {
+          if (error?.name === "AbortError") {
+            return;
+          }
+        }
+      }),
+    );
+  }
+
+  return items.map((payment) => {
+    if (hasExplicitPackageName(payment)) {
+      return payment;
+    }
+
+    const bookingId = getPaymentBookingId(payment);
+    const cachedName = bookingId ? packageNameCache.get(bookingId) : "";
+
+    if (cachedName) {
+      return { ...payment, packageName: cachedName };
+    }
+
+    return payment;
+  });
 }
 
 export function getPaymentCustomerName(payment) {
