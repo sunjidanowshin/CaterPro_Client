@@ -1,4 +1,4 @@
-# CaterPro Client
+# CaterPro
 
 CaterPro is a catering service management platform where customers discover menus, book catering packages, track events, and leave reviews, while catering managers handle packages and bookings and administrators oversee the whole marketplace. This repository contains the Next.js client application.
 
@@ -23,13 +23,13 @@ CaterPro is a catering service management platform where customers discover menu
 
 - Responsive landing page with animated hero, featured packages, categories, how-it-works steps, featured customer reviews from the API, and partner calls to action.
 - Package browser with search, category filter, price range, sorting, pagination, total count, and clear filters.
-- Package details with fixed-ratio images and fallbacks, manager/business info, menu items, average rating and review count, review list, and a login-gated booking form with server-validated totals.
+- Package details with fixed-ratio images and fallbacks, manager/business info, menu items, average rating and review count, review list, and a login-gated booking form with server-validated totals. Package cards and lists always prioritize each package's own image and only use a category image or placeholder when it is missing or fails to load.
 - About and contact pages; the contact form posts to the backend contact endpoint with validation and toast feedback.
 - Newsletter signup in the footer posting to the newsletter endpoint with toast feedback.
 - Become a Catering Partner page with a login-required application form and success state.
 - Settings-aware navbar with a notifications bell, unread badge, latest 20 dropdown, unread highlighting, 30-second refresh, new-notification toast, and mark-all-read on open; the bell also appears in the customer, manager, and admin dashboard headers.
 - Floating **CaterPro Assistant** AI chat widget on public pages with starter prompts, conversation history in state, typing indicator, and friendly error handling.
-- Secure Stripe checkout return pages at `/payment/success` (verifies the session once and links back to the booking) and `/payment/cancel`.
+- Secure Stripe checkout return pages at `/payment/success` (verifies the session once, refreshes the booking so payment status updates without a manual reload, and links back to the booking) and `/payment/cancel`.
 - Custom 404 and unauthorized pages with home/dashboard navigation.
 - SVG logo and icon used in the navbar, footer, dashboard sidebar, auth cards, and favicon.
 
@@ -37,7 +37,7 @@ CaterPro is a catering service management platform where customers discover menu
 
 - Overview with booking stats from `/stats/customer`, recent bookings, next event, and quick links.
 - Searchable package browser, bookings list with filters, cancellation for pending bookings, and status tracking.
-- Booking details with image fallbacks, issue reporting, and a star-rating review form shown only for completed and paid bookings without an existing review.
+- Booking details with image fallbacks, issue reporting, and a star-rating review form (5-300 character comment with validation and toast feedback) shown only for completed, paid bookings without an existing review; completed unpaid bookings see "You can review after payment." Existing reviews are displayed once submitted.
 - Pay Now checkout for completed unpaid bookings, an Awaiting Payment badge, payment info once paid, and `/dashboard/customer/payments` payment history.
 - Floating CaterPro Assistant AI chat widget on the customer dashboard.
 - Profile management form.
@@ -46,7 +46,7 @@ CaterPro is a catering service management platform where customers discover menu
 
 - Overview with `/stats/manager` metrics plus monthly revenue, booking status, and popular package charts.
 - Payments page at `/dashboard/manager/payments` with records, total received, pending amounts, awaiting payment list, and payment detail modal.
-- Full package CRUD with nested menu items and show/hide/delete confirmations.
+- Full package CRUD with nested menu items, menu item Food Category dropdowns (Appetizer, Main Course, Dessert, Beverage, Salad, Snack, Other with custom input), and show/hide/delete confirmations.
 - Booking request accept/reject workflow, confirmed event progression, and issue reporting from booking views.
 - Business profile management.
 
@@ -66,6 +66,7 @@ CaterPro is a catering service management platform where customers discover menu
 
 - Consistent brown, gold, and warm ivory theme with dark brown text on gold buttons and badges.
 - All prices, package totals, charts, and payment amounts are formatted in Bangladeshi Taka (BDT, `৳`) through one shared formatter; Stripe is used only as the payment gateway.
+- Customer, manager, and admin payment tables display each booking's real package name from the API instead of a generic booking label, alongside amounts, dates, statuses, and reference IDs.
 - Shared button, card, input, radius, and shadow styling; smooth scrolling; equal-height cards; fixed image aspect ratios with `object-cover` and fallbacks.
 - Responsive layouts and horizontally scrollable dashboard tables on mobile.
 - Loading skeletons, empty states, retry actions, and Framer Motion entrance/hover animations.
