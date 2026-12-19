@@ -4,6 +4,12 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
+import {
+  BookingsPerManagerChart,
+  MonthlyRevenueChart,
+  PopularPackagesChart,
+  StatusDistributionChart,
+} from "@/components/charts/StatsCharts";
 import EmptyState from "@/components/ui/EmptyState";
 import Icon from "@/components/ui/Icon";
 import PageHeader from "@/components/ui/PageHeader";
@@ -18,6 +24,48 @@ import {
   getEntityId,
   getItems,
 } from "@/lib/format";
+import {
+  deriveAwaitingPayment,
+  deriveBookingsPerManager,
+  deriveMonthlyRevenue,
+  derivePopularPackages,
+  deriveStatusDistribution,
+  getAwaitingPaymentList,
+  getStats,
+  normalizeBookingsPerManager,
+  normalizeMonthlyRevenue,
+  normalizePopularPackages,
+  normalizeStatusDistribution,
+  pickNumber,
+} from "@/lib/stats";
+
+function getAwaitingItemDetails(item) {
+  const booking = item?.booking && typeof item.booking === "object" ? item.booking : item;
+  const packageName =
+    item?.packageName ||
+    booking?.packageName ||
+    booking?.package?.name ||
+    item?.package?.name ||
+    getBookingPackageName(booking);
+  const customerName =
+    item?.customerName ||
+    item?.customer?.name ||
+    booking?.customerName ||
+    booking?.customer?.name ||
+    "Customer";
+  const amount = Number(
+    item?.totalAmount ?? item?.amount ?? booking?.totalAmount ?? booking?.amount ?? 0,
+  );
+  const date = booking?.eventDate || booking?.createdAt || item?.createdAt;
+  const managerName =
+    booking?.businessName ||
+    booking?.managerName ||
+    item?.businessName ||
+    item?.managerName ||
+    "";
+
+  return { packageName, customerName, amount, date, managerName };
+}
 
 export default function AdminOverview({ user }) {
   const [summary, setSummary] = useState({
@@ -25,6 +73,7 @@ export default function AdminOverview({ user }) {
     packages: [],
     bookings: [],
   });
+  const [stats, setStats] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadToken, setReloadToken] = useState(0);
@@ -34,28 +83,47 @@ export default function AdminOverview({ user }) {
 
     async function loadOverview() {
       try {
-        const [usersResponse, packagesResponse, bookingsResponse] = await Promise.all([
-          apiFetch("/admin/users?limit=100", { signal: controller.signal }),
-          apiFetch("/admin/packages?limit=100", { signal: controller.signal }),
-          apiFetch("/admin/bookings?limit=100", { signal: controller.signal }),
-        ]);
+        const [usersResult, packagesResult, bookingsResult, statsResult] =
+          await Promise.allSettled([
+            apiFetch("/admin/users?limit=100", { signal: controller.signal }),
+            apiFetch("/admin/packages?limit=100", { signal: controller.signal }),
+            apiFetch("/admin/bookings?limit=100", { signal: controller.signal }),
+            apiFetch("/stats/admin", { signal: controller.signal }),
+          ]);
 
         if (controller.signal.aborted) {
           return;
         }
 
-        setSummary({
-          users: getItems(usersResponse),
-          packages: getItems(packagesResponse),
-          bookings: getItems(bookingsResponse),
-        });
-      } catch (fetchError) {
-        if (fetchError?.name === "AbortError" || controller.signal.aborted) {
-          return;
+        if (statsResult.status === "fulfilled") {
+          setStats(getStats(statsResult.value));
+        } else {
+          setStats({});
         }
 
-        setError(fetchError.message || "Could not load the admin overview.");
-        toast.error(fetchError.message || "Could not load the admin overview.");
+        setSummary({
+          users: usersResult.status === "fulfilled" ? getItems(usersResult.value) : [],
+          packages: packagesResult.status === "fulfilled" ? getItems(packagesResult.value) : [],
+          bookings: bookingsResult.status === "fulfilled" ? getItems(bookingsResult.value) : [],
+        });
+
+        let nextError = "";
+        for (const result of [usersResult, packagesResult, bookingsResult]) {
+          if (result.status === "rejected") {
+            const fetchError = result.reason;
+            if (fetchError?.name !== "AbortError") {
+              nextError = fetchError?.message || "Could not load the admin overview.";
+              break;
+            }
+          }
+        }
+
+        if (nextError) {
+          setError(nextError);
+          toast.error(nextError);
+        } else {
+          setError("");
+        }
       } finally {
         if (!controller.signal.aborted) {
           setLoading(false);
@@ -73,12 +141,58 @@ export default function AdminOverview({ user }) {
   const availablePackages = summary.packages.filter((item) => item.status === "available");
   const pendingBookings = summary.bookings.filter((item) => item.status === "pending");
   const completedBookings = summary.bookings.filter((item) => item.status === "completed");
-  const paidRevenue = summary.bookings
+  const computedRevenue = summary.bookings
     .filter((item) => item.paymentStatus === "paid")
     .reduce((sum, item) => sum + (Number(item.totalAmount) || 0), 0);
   const recentBookings = [...summary.bookings]
     .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
     .slice(0, 5);
+
+  const customersCount = pickNumber(stats, ["totalCustomers", "customers", "customerCount"], customers.length);
+  const managersCount = pickNumber(stats, ["totalManagers", "managers", "managerCount"], managers.length);
+  const activeManagersCount = pickNumber(stats, ["activeManagers"], activeManagers.length);
+  const packagesCount = pickNumber(stats, ["totalPackages", "packages", "packageCount"], summary.packages.length);
+  const availablePackagesCount = pickNumber(
+    stats,
+    ["availablePackages"],
+    availablePackages.length,
+  );
+  const bookingsCount = pickNumber(stats, ["totalBookings", "bookings", "bookingCount"], summary.bookings.length);
+  const pendingCount = pickNumber(stats, ["pendingBookings", "pending"], pendingBookings.length);
+  const completedCount = pickNumber(
+    stats,
+    ["completedBookings", "completedEvents", "completed"],
+    completedBookings.length,
+  );
+  const paidRevenue = pickNumber(
+    stats,
+    ["totalRevenue", "totalPaid", "paidRevenue", "revenue"],
+    computedRevenue,
+  );
+
+  const monthlyRevenue = normalizeMonthlyRevenue(stats.monthlyRevenue);
+  const monthlyData =
+    monthlyRevenue.length > 0 ? monthlyRevenue : deriveMonthlyRevenue(summary.bookings);
+
+  const statusDistribution = normalizeStatusDistribution(stats.statusDistribution);
+  const statusData =
+    statusDistribution.length > 0
+      ? statusDistribution
+      : deriveStatusDistribution(summary.bookings);
+
+  const popularPackages = normalizePopularPackages(stats.popularPackages);
+  const packageData =
+    popularPackages.length > 0 ? popularPackages : derivePopularPackages(summary.bookings);
+
+  const bookingsPerManager = normalizeBookingsPerManager(stats.bookingsPerManager);
+  const managerData =
+    bookingsPerManager.length > 0
+      ? bookingsPerManager
+      : deriveBookingsPerManager(summary.bookings);
+
+  const statsAwaiting = getAwaitingPaymentList(stats);
+  const awaitingPayment =
+    statsAwaiting.length > 0 ? statsAwaiting : deriveAwaitingPayment(summary.bookings);
 
   return (
     <div className="space-y-7">
@@ -101,51 +215,173 @@ export default function AdminOverview({ user }) {
           <>
             <StatCard
               label="Customers"
-              value={customers.length}
+              value={customersCount}
               icon="users"
               accent="primary"
               hint="Registered customer accounts"
             />
             <StatCard
               label="Managers"
-              value={managers.length}
+              value={managersCount}
               icon="building"
               accent="info"
-              hint={`${activeManagers.length} active ${
-                activeManagers.length === 1 ? "account" : "accounts"
+              hint={`${activeManagersCount} active ${
+                activeManagersCount === 1 ? "account" : "accounts"
               }`}
             />
             <StatCard
               label="Catering packages"
-              value={summary.packages.length}
+              value={packagesCount}
               icon="package"
               accent="secondary"
-              hint={`${availablePackages.length} available to customers`}
+              hint={`${availablePackagesCount} available to customers`}
             />
             <StatCard
               label="All bookings"
-              value={summary.bookings.length}
+              value={bookingsCount}
               icon="calendar"
               accent="success"
-              hint={`${completedBookings.length} completed events`}
+              hint={`${completedCount} completed events`}
             />
             <StatCard
               label="Pending booking requests"
-              value={pendingBookings.length}
+              value={pendingCount}
               icon="clock"
               accent="warning"
               hint="Waiting for manager response"
             />
             <StatCard
-              label="Paid booking value"
+              label="Platform revenue"
               value={formatCurrency(paidRevenue)}
               icon="wallet"
               accent="secondary"
-              hint="Across bookings marked paid"
+              hint="Across paid bookings"
             />
           </>
         )}
       </div>
+
+      {error ? (
+        <EmptyState
+          icon="alert"
+          title="Could not load overview"
+          description={error}
+          actionLabel="Try again"
+          onAction={() => {
+            setLoading(true);
+            setError("");
+            setReloadToken((value) => value + 1);
+          }}
+        />
+      ) : loading ? (
+        <div className="grid gap-6 lg:grid-cols-2">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div
+              key={index}
+              className="h-80 animate-pulse rounded-box border border-base-300 bg-base-100"
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="space-y-6">
+          <div className="grid gap-6 lg:grid-cols-2">
+            <MonthlyRevenueChart
+              data={monthlyData}
+              description="Revenue from paid bookings across the platform."
+            />
+            <StatusDistributionChart
+              data={statusData}
+              description="All bookings grouped by their current status."
+            />
+            <PopularPackagesChart
+              data={packageData}
+              description="Packages with the most booking requests."
+            />
+            <BookingsPerManagerChart
+              data={managerData}
+              description="Catering partners ranked by booking volume."
+            />
+          </div>
+        </div>
+      )}
+
+      {!error && (
+        <section className="rounded-box border border-base-300 bg-base-100 p-5 shadow-sm sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-serif text-xl font-semibold text-base-content">
+                Awaiting payment
+              </h2>
+              <p className="mt-1 text-sm text-base-content/60">
+                Completed events whose customers have not paid yet.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="badge badge-warning border-none font-medium">
+                {awaitingPayment.length} awaiting
+              </span>
+              <Link
+                href="/dashboard/admin/transactions"
+                className="btn btn-ghost btn-sm font-medium"
+              >
+                Transactions
+                <Icon name="arrowRight" className="h-4 w-4" />
+              </Link>
+            </div>
+          </div>
+
+          {loading ? (
+            <div className="mt-5 grid gap-3 md:grid-cols-2">
+              {Array.from({ length: 2 }).map((_, index) => (
+                <div
+                  key={index}
+                  className="rounded-box border border-base-300 bg-base-100 p-4"
+                >
+                  <div className="h-4 w-1/3 animate-pulse rounded bg-base-300/70" />
+                  <div className="mt-3 h-4 w-1/2 animate-pulse rounded bg-base-300/70" />
+                </div>
+              ))}
+            </div>
+          ) : awaitingPayment.length === 0 ? (
+            <p className="mt-5 rounded-box border border-dashed border-base-300 bg-base-200/40 p-5 text-center text-sm text-base-content/60">
+              Every completed event has been paid. Nothing is awaiting payment right now.
+            </p>
+          ) : (
+            <div className="mt-5 grid gap-3 md:grid-cols-2">
+              {awaitingPayment.map((item, index) => {
+                const details = getAwaitingItemDetails(item);
+                return (
+                  <div
+                    key={getEntityId(item) || index}
+                    className="rounded-box border border-base-300 bg-base-100 p-4"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-base-content">{details.packageName}</p>
+                        <p className="mt-1 text-sm text-base-content/60">
+                          {details.customerName}
+                          {details.managerName ? ` · ${details.managerName}` : ""}
+                        </p>
+                      </div>
+                      <span className="badge badge-warning border-none font-medium">
+                        Awaiting Payment
+                      </span>
+                    </div>
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-base-300 pt-3 text-sm">
+                      <span className="font-semibold text-primary">
+                        {formatCurrency(details.amount)}
+                      </span>
+                      <span className="text-xs text-base-content/50">
+                        {formatDate(details.date)}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
         <section className="rounded-box border border-base-300 bg-base-100 p-5 shadow-sm sm:p-6">
@@ -167,18 +403,6 @@ export default function AdminOverview({ user }) {
           <div className="mt-5 space-y-3">
             {loading ? (
               Array.from({ length: 3 }).map((_, index) => <BookingCardSkeleton key={index} />)
-            ) : error ? (
-              <EmptyState
-                icon="alert"
-                title="Could not load overview"
-                description={error}
-                actionLabel="Try again"
-                onAction={() => {
-                  setLoading(true);
-                  setError("");
-                  setReloadToken((value) => value + 1);
-                }}
-              />
             ) : recentBookings.length === 0 ? (
               <EmptyState
                 icon="calendar"
@@ -254,6 +478,13 @@ export default function AdminOverview({ user }) {
             >
               <Icon name="calendar" className="h-4 w-4" />
               Review all bookings
+            </Link>
+            <Link
+              href="/dashboard/admin/transactions"
+              className="btn btn-outline btn-primary btn-sm justify-start font-medium"
+            >
+              <Icon name="wallet" className="h-4 w-4" />
+              Review transactions &amp; refunds
             </Link>
           </div>
         </section>
