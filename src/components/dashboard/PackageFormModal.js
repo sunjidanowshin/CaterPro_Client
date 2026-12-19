@@ -8,24 +8,33 @@ import Icon from "@/components/ui/Icon";
 const FOOD_CATEGORY_OPTIONS = [
   "Appetizer",
   "Main Course",
-  "Side Dish",
-  "Salad",
   "Dessert",
   "Beverage",
-  "Breakfast",
+  "Salad",
   "Snack",
 ];
 
+const OTHER_FOOD_CATEGORY = "Other";
+const FOOD_CATEGORY_CHOICES = [...FOOD_CATEGORY_OPTIONS, OTHER_FOOD_CATEGORY];
+
 let itemCounter = 0;
+
+function isPresetFoodCategory(value) {
+  return FOOD_CATEGORY_OPTIONS.includes(value);
+}
 
 function makeMenuItem(item = {}) {
   itemCounter += 1;
+  const foodCategory = item.foodCategory || "Main Course";
 
   return {
     tempId: `menu-item-${itemCounter}`,
     name: item.name || "",
     description: item.description || "",
-    foodCategory: item.foodCategory || "Main Course",
+    foodCategory,
+    foodCategoryChoice: isPresetFoodCategory(foodCategory)
+      ? foodCategory
+      : OTHER_FOOD_CATEGORY,
     image: item.image || "",
   };
 }
@@ -81,6 +90,31 @@ export default function PackageFormModal({
     setErrors((current) => ({ ...current, [`item-${tempId}-${field}`]: "" }));
   }
 
+  function updateMenuCategory(tempId, choice) {
+    setMenuItems((items) =>
+      items.map((item) => {
+        if (item.tempId !== tempId) {
+          return item;
+        }
+
+        if (choice === OTHER_FOOD_CATEGORY) {
+          return {
+            ...item,
+            foodCategoryChoice: choice,
+            foodCategory: isPresetFoodCategory(item.foodCategory) ? "" : item.foodCategory,
+          };
+        }
+
+        return {
+          ...item,
+          foodCategoryChoice: choice,
+          foodCategory: choice,
+        };
+      }),
+    );
+    setErrors((current) => ({ ...current, [`item-${tempId}-foodCategory`]: "" }));
+  }
+
   function addMenuItem() {
     setMenuItems((items) => [...items, makeMenuItem()]);
   }
@@ -126,7 +160,10 @@ export default function PackageFormModal({
       }
 
       if (item.foodCategory.trim().length < 1) {
-        nextErrors[`item-${item.tempId}-foodCategory`] = "Food category is required.";
+        nextErrors[`item-${item.tempId}-foodCategory`] =
+          item.foodCategoryChoice === OTHER_FOOD_CATEGORY
+            ? "Enter a custom food category."
+            : "Please choose a food category.";
       }
 
       if (item.image.trim() && !isHttpUrl(item.image.trim())) {
@@ -429,19 +466,45 @@ export default function PackageFormModal({
                       >
                         Food category
                       </label>
-                      <input
+                      <select
                         id={`menu-category-${item.tempId}`}
-                        type="text"
-                        list="food-category-options"
-                        value={item.foodCategory}
-                        onChange={(event) =>
-                          updateMenuItem(item.tempId, "foodCategory", event.target.value)
-                        }
-                        placeholder="Main Course"
-                        className={`input input-sm input-primary w-full ${
-                          errors[`item-${item.tempId}-foodCategory`] ? "input-error" : ""
+                        value={item.foodCategoryChoice}
+                        onChange={(event) => updateMenuCategory(item.tempId, event.target.value)}
+                        className={`select select-sm select-primary w-full ${
+                          errors[`item-${item.tempId}-foodCategory`] ? "select-error" : ""
                         }`}
-                      />
+                      >
+                        {FOOD_CATEGORY_CHOICES.map((choice) => (
+                          <option key={choice} value={choice}>
+                            {choice}
+                          </option>
+                        ))}
+                      </select>
+
+                      {item.foodCategoryChoice === OTHER_FOOD_CATEGORY ? (
+                        <div className="mt-2">
+                          <label
+                            htmlFor={`menu-category-custom-${item.tempId}`}
+                            className="mb-1 block text-xs font-medium text-base-content/75"
+                          >
+                            Custom food category
+                          </label>
+                          <input
+                            id={`menu-category-custom-${item.tempId}`}
+                            type="text"
+                            value={item.foodCategory}
+                            onChange={(event) =>
+                              updateMenuItem(item.tempId, "foodCategory", event.target.value)
+                            }
+                            placeholder="Enter a custom category"
+                            maxLength={80}
+                            className={`input input-sm input-primary w-full ${
+                              errors[`item-${item.tempId}-foodCategory`] ? "input-error" : ""
+                            }`}
+                          />
+                        </div>
+                      ) : null}
+
                       {errors[`item-${item.tempId}-foodCategory`] ? (
                         <p className="mt-1 text-xs text-error">
                           {errors[`item-${item.tempId}-foodCategory`]}
@@ -496,12 +559,6 @@ export default function PackageFormModal({
               ))}
             </div>
           )}
-
-          <datalist id="food-category-options">
-            {FOOD_CATEGORY_OPTIONS.map((option) => (
-              <option key={option} value={option} />
-            ))}
-          </datalist>
         </section>
 
         <div className="flex flex-col-reverse gap-2 border-t border-base-300 pt-4 sm:flex-row sm:justify-end">
