@@ -102,7 +102,7 @@ export function MonthlyRevenueChart({
                 tick={AXIS_TICK}
                 tickLine={false}
                 axisLine={false}
-                width={64}
+                width={78}
                 tickFormatter={(value) => formatCurrency(value)}
               />
               <Tooltip

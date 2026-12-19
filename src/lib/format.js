@@ -62,18 +62,20 @@ export function getEntity(response, key) {
   return response.data || response;
 }
 
+export const CURRENCY_SYMBOL = "৳";
+
 export function formatCurrency(value) {
   const amount = Number(value);
 
   if (!Number.isFinite(amount)) {
-    return "$0";
+    return `${CURRENCY_SYMBOL}0`;
   }
 
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
+  const formatted = new Intl.NumberFormat("en-US", {
     maximumFractionDigits: 0,
-  }).format(amount);
+  }).format(Math.abs(amount));
+
+  return `${amount < 0 ? "-" : ""}${CURRENCY_SYMBOL}${formatted}`;
 }
 
 export function formatDate(value, options = {}) {

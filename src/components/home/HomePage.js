@@ -13,7 +13,7 @@ import Icon from "@/components/ui/Icon";
 import { RatingStars } from "@/components/ui/RatingStars";
 import { PackageCardSkeleton } from "@/components/ui/Skeleton";
 import { apiFetch } from "@/lib/api";
-import { getItems } from "@/lib/format";
+import { formatCurrency, getItems } from "@/lib/format";
 
 const STEPS = [
   {
@@ -298,7 +298,7 @@ export default function HomePage() {
               className="absolute -bottom-5 -left-3 hidden rounded-box border border-base-300 bg-base-100 px-4 py-3 shadow-xl sm:block"
             >
               <p className="text-xs text-base-content/55">Estimated total</p>
-              <p className="text-lg font-semibold text-primary">$4,800</p>
+              <p className="text-lg font-semibold text-primary">{formatCurrency(4800)}</p>
             </motion.div>
           </motion.div>
         </div>
