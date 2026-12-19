@@ -12,7 +12,7 @@ import Logo from "@/components/ui/Logo";
 
 const NAV_LINKS = [
   { href: "/", label: "Home" },
-  { href: "/packages", label: "Packages" },
+  { href: "/packages", label: "Catering Services" },
   { href: "/about", label: "About Us" },
   { href: "/partner", label: "For Caterers" },
   { href: "/contact", label: "Contact" },

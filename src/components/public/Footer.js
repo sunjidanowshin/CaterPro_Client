@@ -185,15 +185,15 @@ export default function Footer() {
             <div className="mt-6 space-y-2 text-sm text-neutral-content/70">
               <p className="flex items-center gap-2">
                 <Icon name="mail" className="h-4 w-4 text-secondary" />
-                hello@caterpro.example
+                hello@caterpro.com
               </p>
               <p className="flex items-center gap-2">
                 <Icon name="phone" className="h-4 w-4 text-secondary" />
-                +1 (555) 010-2040
+                +880 1700-000000
               </p>
               <p className="flex items-center gap-2">
                 <Icon name="mapPin" className="h-4 w-4 text-secondary" />
-                Serving your city and beyond
+                Dhaka, Bangladesh
               </p>
             </div>
           </div>

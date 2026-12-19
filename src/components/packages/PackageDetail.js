@@ -98,7 +98,7 @@ function BookingForm({ pkg, open, onClose }) {
     const selectedDate = new Date(`${eventDate}T00:00:00`);
 
     if (Number.isNaN(selectedDate.getTime()) || eventDate < INPUT_DATE_MIN) {
-      setError("Please choose today or a future date.");
+      setError("Please choose a future date for the event.");
       return;
     }
 

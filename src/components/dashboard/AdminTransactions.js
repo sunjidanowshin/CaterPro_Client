@@ -239,7 +239,7 @@ export default function AdminTransactions() {
       ) : (
         <div className="overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm">
           <div className="overflow-x-auto">
-            <table className="table">
+            <table className="table min-w-[860px]">
               <thead>
                 <tr className="bg-base-200/60 text-xs uppercase tracking-wide text-base-content/55">
                   <th>Booking</th>

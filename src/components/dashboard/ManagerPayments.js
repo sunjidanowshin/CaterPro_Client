@@ -286,7 +286,7 @@ export default function ManagerPayments() {
             </Link>
           </div>
           <div className="overflow-x-auto">
-            <table className="table">
+            <table className="table min-w-[760px]">
               <thead>
                 <tr className="text-xs uppercase tracking-wide text-base-content/55">
                   <th>Booking</th>

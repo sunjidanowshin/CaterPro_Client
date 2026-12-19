@@ -107,6 +107,7 @@ export default function PackagesBrowser() {
         setPackages(items);
         setTotal(responseTotal);
         setPages(Math.max(1, responsePages));
+        setError("");
       } catch (fetchError) {
         if (fetchError?.name === "AbortError" || controller.signal.aborted) {
           return;
