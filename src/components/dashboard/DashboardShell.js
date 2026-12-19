@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
 import AssistantChat from "@/components/chat/AssistantChat";
+import NotificationBell from "@/components/NotificationBell";
 import Icon from "@/components/ui/Icon";
 import Logo from "@/components/ui/Logo";
 import { authClient } from "@/lib/auth-client";
@@ -215,6 +216,7 @@ export default function DashboardShell({ user, children }) {
               <Icon name="search" className="h-4 w-4" />
               Browse packages
             </Link>
+            <NotificationBell />
             <div className="flex items-center gap-2 rounded-full border border-base-300 bg-base-100 py-1 pl-1 pr-3">
               <Avatar user={user} size="sm" />
               <div className="hidden text-left sm:block">

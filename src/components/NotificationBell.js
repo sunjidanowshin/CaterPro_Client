@@ -12,46 +12,117 @@ import {
   getNotificationTitle,
 } from "@/lib/payments";
 
+const POLL_INTERVAL = 30 * 1000;
+const MAX_ITEMS = 20;
+
+function getLatestItems(response) {
+  return getItems(response)
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => {
+      const timeA = new Date(a.item?.createdAt).getTime();
+      const timeB = new Date(b.item?.createdAt).getTime();
+
+      if (Number.isNaN(timeA) || Number.isNaN(timeB)) {
+        return a.index - b.index;
+      }
+
+      return timeB - timeA || a.index - b.index;
+    })
+    .slice(0, MAX_ITEMS)
+    .map(({ item }) => item);
+}
+
+function getNotificationKey(notification) {
+  return (
+    getEntityId(notification) ||
+    `${notification?.createdAt || ""}-${getNotificationTitle(notification)}`
+  );
+}
+
 export default function NotificationBell() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
   const [marking, setMarking] = useState(false);
+  const [highlightKeys, setHighlightKeys] = useState([]);
   const [reloadToken, setReloadToken] = useState(0);
   const containerRef = useRef(null);
   const markingRef = useRef(false);
+  const knownKeysRef = useRef(null);
+  const itemsRef = useRef([]);
 
   useEffect(() => {
-    const controller = new AbortController();
+    itemsRef.current = items;
+  }, [items]);
 
-    async function loadNotifications() {
+  useEffect(() => {
+    let active = true;
+    let controller = null;
+
+    async function loadNotifications({ initial = false } = {}) {
+      controller = new AbortController();
+
       try {
         const response = await apiFetch("/notifications", {
           signal: controller.signal,
         });
 
-        if (controller.signal.aborted) {
+        if (!active) {
           return;
         }
 
-        setItems(getItems(response));
+        const nextItems = getLatestItems(response);
+        const knownKeys = knownKeysRef.current;
+
+        if (knownKeys) {
+          const fresh = nextItems.filter(
+            (item) =>
+              !getNotificationIsRead(item) &&
+              !knownKeys.has(getNotificationKey(item)),
+          );
+
+          if (fresh.length > 0) {
+            toast.info(
+              fresh.length === 1
+                ? getNotificationTitle(fresh[0])
+                : `${fresh.length} new notifications`,
+              {
+                description:
+                  fresh.length === 1
+                    ? getNotificationMessage(fresh[0]) || undefined
+                    : "Open the bell to see what is new.",
+              },
+            );
+          }
+        }
+
+        knownKeysRef.current = new Set(nextItems.map(getNotificationKey));
+        setItems(nextItems);
         setError("");
       } catch (fetchError) {
-        if (fetchError?.name === "AbortError" || controller.signal.aborted) {
+        if (fetchError?.name === "AbortError" || !active) {
           return;
         }
 
-        setError(fetchError.message || "Could not load notifications.");
+        if (initial) {
+          setError(fetchError.message || "Could not load notifications.");
+        }
       } finally {
-        if (!controller.signal.aborted) {
+        if (active && initial) {
           setLoading(false);
         }
       }
     }
 
-    loadNotifications();
-    return () => controller.abort();
+    loadNotifications({ initial: true });
+    const timer = setInterval(() => loadNotifications(), POLL_INTERVAL);
+
+    return () => {
+      active = false;
+      controller?.abort();
+      clearInterval(timer);
+    };
   }, [reloadToken]);
 
   useEffect(() => {
@@ -62,12 +133,14 @@ export default function NotificationBell() {
     function handlePointerDown(event) {
       if (containerRef.current && !containerRef.current.contains(event.target)) {
         setOpen(false);
+        setHighlightKeys([]);
       }
     }
 
     function handleKeyDown(event) {
       if (event.key === "Escape") {
         setOpen(false);
+        setHighlightKeys([]);
       }
     }
 
@@ -85,13 +158,21 @@ export default function NotificationBell() {
   const unreadCount = items.filter((item) => !getNotificationIsRead(item)).length;
 
   async function markAllRead() {
-    if (markingRef.current || unreadCount === 0) {
+    if (markingRef.current) {
+      return;
+    }
+
+    const unreadItems = itemsRef.current.filter(
+      (item) => !getNotificationIsRead(item),
+    );
+
+    if (unreadItems.length === 0) {
       return;
     }
 
     markingRef.current = true;
     setMarking(true);
-    const previous = items;
+    const previous = itemsRef.current;
     const readAt = new Date().toISOString();
 
     setItems((current) =>
@@ -118,9 +199,22 @@ export default function NotificationBell() {
     const nextOpen = !open;
     setOpen(nextOpen);
 
-    if (nextOpen && unreadCount > 0) {
+    if (nextOpen) {
+      setHighlightKeys(
+        items
+          .filter((item) => !getNotificationIsRead(item))
+          .map(getNotificationKey),
+      );
       markAllRead();
+    } else {
+      setHighlightKeys([]);
     }
+  }
+
+  function handleRefresh() {
+    setLoading(items.length === 0);
+    setError("");
+    setReloadToken((value) => value + 1);
   }
 
   return (
@@ -158,9 +252,19 @@ export default function NotificationBell() {
                     : "Updates about your bookings"}
               </p>
             </div>
-            {marking ? (
-              <span className="loading loading-spinner loading-xs text-primary" />
-            ) : null}
+            <div className="flex items-center gap-1">
+              {marking ? (
+                <span className="loading loading-spinner loading-xs text-primary" />
+              ) : null}
+              <button
+                type="button"
+                onClick={handleRefresh}
+                className="btn btn-ghost btn-circle btn-xs"
+                aria-label="Refresh notifications"
+              >
+                <Icon name="refresh" className="h-4 w-4" />
+              </button>
+            </div>
           </div>
 
           <div className="max-h-96 overflow-y-auto">
@@ -182,11 +286,7 @@ export default function NotificationBell() {
                 <p className="mt-1 text-xs text-base-content/60">{error}</p>
                 <button
                   type="button"
-                  onClick={() => {
-                    setLoading(true);
-                    setError("");
-                    setReloadToken((value) => value + 1);
-                  }}
+                  onClick={handleRefresh}
                   className="btn btn-primary btn-xs mt-3 font-medium"
                 >
                   Try again
@@ -207,15 +307,30 @@ export default function NotificationBell() {
             ) : (
               <ul className="divide-y divide-base-300">
                 {items.map((item, index) => {
-                  const itemId = getEntityId(item) || index;
+                  const itemKey = getNotificationKey(item) || index;
+                  const highlighted = highlightKeys.includes(itemKey);
+
                   return (
-                    <li key={itemId} className="flex gap-3 px-4 py-3 hover:bg-base-200/40">
+                    <li
+                      key={itemKey}
+                      className={`flex gap-3 px-4 py-3 transition-colors ${
+                        highlighted
+                          ? "border-l-2 border-primary bg-primary/5"
+                          : "hover:bg-base-200/40"
+                      }`}
+                    >
                       <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-secondary/20 text-primary">
                         <Icon name="bell" className="h-4 w-4" />
                       </span>
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-base-content">
+                        <p className="flex items-center gap-2 text-sm font-semibold text-base-content">
                           {getNotificationTitle(item)}
+                          {highlighted ? (
+                            <span
+                              className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
+                              aria-label="Unread"
+                            />
+                          ) : null}
                         </p>
                         {getNotificationMessage(item) ? (
                           <p className="mt-0.5 text-xs leading-relaxed text-base-content/65">

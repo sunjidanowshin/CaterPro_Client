@@ -27,7 +27,7 @@ CaterPro is a catering service management platform where customers discover menu
 - About and contact pages; the contact form posts to the backend contact endpoint with validation and toast feedback.
 - Newsletter signup in the footer posting to the newsletter endpoint with toast feedback.
 - Become a Catering Partner page with a login-required application form and success state.
-- Settings-aware navbar with a notifications bell, unread badge, dropdown list, and mark-all-read on open.
+- Settings-aware navbar with a notifications bell, unread badge, latest 20 dropdown, unread highlighting, 30-second refresh, new-notification toast, and mark-all-read on open; the bell also appears in the customer, manager, and admin dashboard headers.
 - Floating **CaterPro Assistant** AI chat widget on public pages with starter prompts, conversation history in state, typing indicator, and friendly error handling.
 - Secure Stripe checkout return pages at `/payment/success` (verifies the session once and links back to the booking) and `/payment/cancel`.
 - Custom 404 and unauthorized pages with home/dashboard navigation.
@@ -65,6 +65,7 @@ CaterPro is a catering service management platform where customers discover menu
 ### Design and production details
 
 - Consistent brown, gold, and warm ivory theme with dark brown text on gold buttons and badges.
+- All prices, package totals, charts, and payment amounts are formatted in Bangladeshi Taka (BDT, `৳`) through one shared formatter; Stripe is used only as the payment gateway.
 - Shared button, card, input, radius, and shadow styling; smooth scrolling; equal-height cards; fixed image aspect ratios with `object-cover` and fallbacks.
 - Responsive layouts and horizontally scrollable dashboard tables on mobile.
 - Loading skeletons, empty states, retry actions, and Framer Motion entrance/hover animations.
