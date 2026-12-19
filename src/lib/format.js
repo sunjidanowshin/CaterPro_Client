@@ -27,6 +27,14 @@ export function getItems(response) {
     response.managers,
     response.data?.managers,
     response.results,
+    response.payments,
+    response.data?.payments,
+    response.transactions,
+    response.data?.transactions,
+    response.notifications,
+    response.data?.notifications,
+    response.awaitingPayment,
+    response.data?.awaitingPayment,
   ];
 
   for (const candidate of candidates) {
@@ -160,16 +168,20 @@ export function getStatusTone(status) {
     case "completed":
     case "resolved":
     case "approved":
+    case "succeeded":
+    case "success":
       return "success";
     case "pending":
     case "pending_payment":
     case "preparation":
     case "draft":
     case "flagged":
+    case "unpaid":
       return "warning";
     case "in_progress":
     case "upcoming":
     case "reviewed":
+    case "processing":
       return "info";
     case "refunded":
     case "dismissed":
