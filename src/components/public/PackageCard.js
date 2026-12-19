@@ -7,17 +7,22 @@ import { RatingStars } from "@/components/ui/RatingStars";
 import SmartImage from "@/components/ui/SmartImage";
 import {
   formatCurrency,
+  getCategoryImage,
   getCategoryName,
   getEntityId,
   getManagerName,
+  getPackageImage,
   getRatingValue,
   getReviewCount,
   truncate,
 } from "@/lib/format";
 
-export default function PackageCard({ pkg, index = 0 }) {
+export default function PackageCard({ pkg, index = 0, categoryImage = "" }) {
   const id = getEntityId(pkg);
-  const image = pkg.image || pkg.imageUrl || "";
+  const image = getPackageImage(pkg);
+  const imageFallback =
+    (typeof categoryImage === "string" ? categoryImage.trim() : "") ||
+    getCategoryImage(pkg.category);
   const categoryName = getCategoryName(pkg.category);
   const managerName = getManagerName(pkg.manager);
   const averageRating = getRatingValue(pkg);
@@ -38,6 +43,7 @@ export default function PackageCard({ pkg, index = 0 }) {
       >
         <SmartImage
           src={image}
+          fallbackSrc={imageFallback}
           alt={pkg.name || "Catering package"}
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
           icon="utensils"

@@ -19,9 +19,11 @@ import { apiFetch } from "@/lib/api";
 import {
   formatCurrency,
   formatDate,
+  getCategoryImage,
   getCategoryName,
   getEntityId,
   getManagerName,
+  getPackageImage,
   getRatingValue,
   getReviewCount,
 } from "@/lib/format";
@@ -386,7 +388,8 @@ export default function PackageDetail({ packageId }) {
     );
   }
 
-  const image = pkg.image || pkg.imageUrl || "";
+  const image = getPackageImage(pkg);
+  const imageFallback = getCategoryImage(pkg.category);
   const manager = pkg.manager || {};
   const managerName = pkg.businessName || pkg.managerName || getManagerName(manager);
   const contactName = pkg.managerName || manager.name || "";
@@ -417,6 +420,7 @@ export default function PackageDetail({ packageId }) {
           >
             <SmartImage
               src={image}
+              fallbackSrc={imageFallback}
               alt={pkg.name || "Catering package"}
               icon="utensils"
               iconClassName="h-16 w-16 opacity-40"

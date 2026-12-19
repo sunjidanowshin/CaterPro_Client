@@ -20,6 +20,7 @@ import {
   formatDate,
   formatDateTime,
   getBookingPackageName,
+  getCategoryImage,
   getEntity,
   getEntityId,
   getItems,
@@ -272,7 +273,8 @@ export default function ManagerEvents() {
             {visibleEvents.map((booking, index) => {
               const bookingId = getEntityId(booking);
               const action = NEXT_ACTIONS[booking.status];
-              const image = booking.packageImage || "";
+              const image = booking.packageImage || getCategoryImage(booking.packageCategory);
+              const imageFallback = getCategoryImage(booking.packageCategory);
 
               return (
                 <motion.article
@@ -288,6 +290,7 @@ export default function ManagerEvents() {
                     <div className="aspect-[16/10] w-full shrink-0 overflow-hidden rounded-box bg-base-200 sm:w-40">
                       <SmartImage
                         src={image}
+                        fallbackSrc={imageFallback}
                         alt={getBookingPackageName(booking)}
                         icon="utensils"
                         iconClassName="h-8 w-8 opacity-60"

@@ -10,7 +10,7 @@ import Icon from "@/components/ui/Icon";
 import Pagination from "@/components/ui/Pagination";
 import { PackageCardSkeleton } from "@/components/ui/Skeleton";
 import { apiFetch, buildQuery } from "@/lib/api";
-import { getItems } from "@/lib/format";
+import { getCategoryImage, getCategoryName, getItems } from "@/lib/format";
 
 const PAGE_SIZE = 9;
 
@@ -396,9 +396,21 @@ export default function PackagesBrowser() {
                 animate={{ opacity: 1, y: 0 }}
                 className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
               >
-                {packages.map((pkg, index) => (
-                  <PackageCard key={pkg._id || pkg.id || index} pkg={pkg} index={index} />
-                ))}
+                {packages.map((pkg, index) => {
+                  const matchedCategory = categories.find(
+                    (category) =>
+                      getCategoryName(category) === getCategoryName(pkg.category),
+                  );
+
+                  return (
+                    <PackageCard
+                      key={pkg._id || pkg.id || index}
+                      pkg={pkg}
+                      index={index}
+                      categoryImage={getCategoryImage(matchedCategory)}
+                    />
+                  );
+                })}
               </motion.div>
             )}
           </AnimatePresence>

@@ -15,9 +15,11 @@ import {
   formatCurrency,
   formatDate,
   getBookingPackageName,
+  getCategoryImage,
   getEntity,
   getEntityId,
   getItems,
+  getPackageImage,
   truncate,
 } from "@/lib/format";
 
@@ -278,7 +280,8 @@ export default function ManagerDetail({ managerId }) {
           <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {packages.map((pkg, index) => {
               const id = getEntityId(pkg);
-              const image = pkg.image || pkg.imageUrl || "";
+              const image = getPackageImage(pkg);
+              const imageFallback = getCategoryImage(pkg.category);
 
               return (
                 <motion.article
@@ -291,6 +294,7 @@ export default function ManagerDetail({ managerId }) {
                   <div className="aspect-[16/10] w-full overflow-hidden bg-base-200">
                     <SmartImage
                       src={image}
+                      fallbackSrc={imageFallback}
                       alt={pkg.name || "Catering package"}
                       icon="utensils"
                       iconClassName="h-10 w-10 opacity-50"

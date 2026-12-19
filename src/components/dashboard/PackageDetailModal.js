@@ -3,7 +3,14 @@
 import Modal from "@/components/ui/Modal";
 import SmartImage from "@/components/ui/SmartImage";
 import StatusBadge from "@/components/ui/StatusBadge";
-import { formatCurrency, formatDate, getCategoryName, getManagerName } from "@/lib/format";
+import {
+  formatCurrency,
+  formatDate,
+  getCategoryImage,
+  getCategoryName,
+  getManagerName,
+  getPackageImage,
+} from "@/lib/format";
 
 export default function PackageDetailModal({ pkg, onClose, footer }) {
   if (!pkg) {
@@ -11,7 +18,8 @@ export default function PackageDetailModal({ pkg, onClose, footer }) {
   }
 
   const menuItems = Array.isArray(pkg.menuItems) ? pkg.menuItems : [];
-  const image = pkg.image || pkg.imageUrl || "";
+  const image = getPackageImage(pkg);
+  const imageFallback = getCategoryImage(pkg.category);
   const managerLabel = pkg.businessName || pkg.managerName || getManagerName(pkg.manager);
 
   return (
@@ -27,6 +35,7 @@ export default function PackageDetailModal({ pkg, onClose, footer }) {
           <div className="aspect-[16/10] w-full overflow-hidden rounded-box border border-base-300 bg-base-200">
             <SmartImage
               src={image}
+              fallbackSrc={imageFallback}
               alt={pkg.name || "Catering package"}
               icon="utensils"
               iconClassName="h-12 w-12 opacity-50"

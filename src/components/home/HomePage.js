@@ -13,7 +13,7 @@ import Icon from "@/components/ui/Icon";
 import { RatingStars } from "@/components/ui/RatingStars";
 import { PackageCardSkeleton } from "@/components/ui/Skeleton";
 import { apiFetch } from "@/lib/api";
-import { formatCurrency, getItems } from "@/lib/format";
+import { formatCurrency, getCategoryImage, getCategoryName, getItems } from "@/lib/format";
 
 const STEPS = [
   {
@@ -348,9 +348,21 @@ export default function HomePage() {
               />
             ) : (
               <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {featured.map((pkg, index) => (
-                  <PackageCard key={pkg._id || pkg.id || index} pkg={pkg} index={index} />
-                ))}
+                {featured.map((pkg, index) => {
+                  const matchedCategory = categories.find(
+                    (category) =>
+                      getCategoryName(category) === getCategoryName(pkg.category),
+                  );
+
+                  return (
+                    <PackageCard
+                      key={pkg._id || pkg.id || index}
+                      pkg={pkg}
+                      index={index}
+                      categoryImage={getCategoryImage(matchedCategory)}
+                    />
+                  );
+                })}
               </div>
             )}
           </div>

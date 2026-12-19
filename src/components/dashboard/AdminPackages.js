@@ -16,10 +16,12 @@ import PackageFormModal from "@/components/dashboard/PackageFormModal";
 import { apiFetch, buildQuery } from "@/lib/api";
 import {
   formatCurrency,
+  getCategoryImage,
   getCategoryName,
   getEntity,
   getEntityId,
   getItems,
+  getPackageImage,
 } from "@/lib/format";
 
 const PAGE_SIZE = 9;
@@ -432,7 +434,8 @@ export default function AdminPackages() {
             className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3"
           >
             {packages.map((pkg, index) => {
-              const image = pkg.image || pkg.imageUrl || "";
+              const image = getPackageImage(pkg);
+              const imageFallback = getCategoryImage(pkg.category);
               const packageId = getEntityId(pkg);
               const menuCount = Array.isArray(pkg.menuItems) ? pkg.menuItems.length : 0;
               const isHidden = pkg.status === "hidden";
@@ -448,6 +451,7 @@ export default function AdminPackages() {
                   <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden bg-base-200">
                     <SmartImage
                       src={image}
+                      fallbackSrc={imageFallback}
                       alt={pkg.name || "Catering package"}
                       icon="utensils"
                       iconClassName="h-10 w-10 opacity-50"
