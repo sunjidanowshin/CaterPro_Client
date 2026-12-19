@@ -36,6 +36,7 @@ export default function BookingReview({ bookingId, booking }) {
         }
 
         setReview(extractReview(response));
+        setLoadError("");
       } catch (error) {
         if (error?.name === "AbortError" || controller.signal.aborted) {
           return;
@@ -65,8 +66,13 @@ export default function BookingReview({ bookingId, booking }) {
       return;
     }
 
-    if (comment.trim().length < 2) {
-      setSubmitError("Please share a short comment about your experience.");
+    if (comment.trim().length < 5) {
+      setSubmitError("Your comment must be at least 5 characters.");
+      return;
+    }
+
+    if (comment.trim().length > 300) {
+      setSubmitError("Your comment must be 300 characters or fewer.");
       return;
     }
 
@@ -115,7 +121,27 @@ export default function BookingReview({ bookingId, booking }) {
   }
 
   if (!review && !eligible) {
-    return null;
+    if (status !== "completed") {
+      return null;
+    }
+
+    return (
+      <section className="rounded-box border border-warning/40 bg-warning/10 p-5 shadow-sm sm:p-6">
+        <div className="flex items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-warning/20 text-accent">
+            <Icon name="star" className="h-5 w-5" />
+          </span>
+          <div>
+            <h2 className="font-serif text-xl font-semibold text-base-content">
+              Review your experience
+            </h2>
+            <p className="mt-1 text-sm leading-relaxed text-base-content/70">
+              You can review after payment.
+            </p>
+          </div>
+        </div>
+      </section>
+    );
   }
 
   return (
@@ -224,10 +250,11 @@ export default function BookingReview({ bookingId, booking }) {
                 disabled={submitting}
                 placeholder="What stood out about the menu, presentation, or service?"
                 className="textarea textarea-primary w-full"
-                maxLength={1000}
+                minLength={5}
+                maxLength={300}
               />
               <p className="mt-1 text-right text-xs text-base-content/45">
-                {comment.length}/1000
+                {comment.trim().length}/300 characters (minimum 5)
               </p>
             </div>
 

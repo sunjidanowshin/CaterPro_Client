@@ -32,6 +32,21 @@ function extractBookingId(payload) {
   return "";
 }
 
+async function refreshBooking(bookingId) {
+  if (!bookingId) {
+    return;
+  }
+
+  try {
+    await apiFetch(`/bookings/${bookingId}`, { cache: "no-store" });
+  } catch (error) {
+    console.warn(
+      "[PaymentSuccess] Could not refresh booking after payment:",
+      error?.message || error,
+    );
+  }
+}
+
 function isFailurePayload(payload) {
   if (!payload || typeof payload !== "object") {
     return false;
@@ -71,6 +86,7 @@ export default function PaymentSuccess() {
         if (cached) {
           const parsed = JSON.parse(cached);
           if (parsed?.status === "success") {
+            await refreshBooking(parsed.bookingId);
             if (!cancelled) {
               setState(parsed);
             }
@@ -106,6 +122,8 @@ export default function PaymentSuccess() {
             "Your payment has been verified and your booking is now paid.",
           bookingId: extractBookingId(payload),
         };
+
+        await refreshBooking(nextState.bookingId);
 
         try {
           sessionStorage.setItem(storageKey, JSON.stringify(nextState));

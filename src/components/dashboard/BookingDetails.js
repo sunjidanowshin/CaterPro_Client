@@ -23,6 +23,7 @@ import {
   formatDateTime,
   getBookingManagerName,
   getBookingPackageName,
+  getCategoryImage,
 } from "@/lib/format";
 import { isAwaitingPayment } from "@/lib/payments";
 
@@ -61,6 +62,7 @@ export default function BookingDetails({ bookingId }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [reloadToken, setReloadToken] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -76,6 +78,7 @@ export default function BookingDetails({ bookingId }) {
         }
 
         setBooking(extractBooking(response));
+        setError("");
       } catch (fetchError) {
         if (fetchError?.name === "AbortError" || controller.signal.aborted) {
           return;
@@ -92,7 +95,23 @@ export default function BookingDetails({ bookingId }) {
 
     loadBooking();
     return () => controller.abort();
-  }, [bookingId]);
+  }, [bookingId, reloadToken]);
+
+  useEffect(() => {
+    function refreshOnReturn() {
+      if (document.visibilityState === "visible") {
+        setReloadToken((value) => value + 1);
+      }
+    }
+
+    window.addEventListener("focus", refreshOnReturn);
+    document.addEventListener("visibilitychange", refreshOnReturn);
+
+    return () => {
+      window.removeEventListener("focus", refreshOnReturn);
+      document.removeEventListener("visibilitychange", refreshOnReturn);
+    };
+  }, []);
 
   async function handleCancel() {
     setCancelling(true);
@@ -128,7 +147,7 @@ export default function BookingDetails({ bookingId }) {
   const packageName = getBookingPackageName(booking);
   const managerName = getBookingManagerName(booking);
   const menuItems = Array.isArray(booking.packageMenuItems) ? booking.packageMenuItems : [];
-  const image = booking.packageImage || "";
+  const image = booking.packageImage || getCategoryImage(booking.packageCategory);
   const paymentStatus = booking.paymentStatus || "pending";
   const packageHref = booking.packageId ? `/packages/${booking.packageId}` : null;
   const paymentInfo =
@@ -311,6 +330,7 @@ export default function BookingDetails({ bookingId }) {
             <div className="aspect-[16/9] w-full overflow-hidden bg-base-200">
               <SmartImage
                 src={image}
+                fallbackSrc={getCategoryImage(booking.packageCategory)}
                 alt={packageName}
                 icon="utensils"
                 iconClassName="h-10 w-10 opacity-50"
