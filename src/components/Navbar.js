@@ -6,6 +6,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { getDashboardPath, getRoleLabel } from "@/lib/validation";
+import NotificationBell from "@/components/NotificationBell";
 import Avatar from "@/components/ui/Avatar";
 import Logo from "@/components/ui/Logo";
 
@@ -132,6 +133,7 @@ export default function Navbar() {
         </nav>
 
         <div className="navbar-end gap-2">
+          {!isPending && user ? <NotificationBell /> : null}
           <div className="hidden items-center gap-2 lg:flex">
             {isPending ? (
               <span
