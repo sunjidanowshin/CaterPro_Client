@@ -37,6 +37,7 @@ const NAVIGATION = {
     { href: "/dashboard/admin/categories", label: "Categories", icon: "list" },
     { href: "/dashboard/admin/bookings", label: "All Bookings", icon: "calendar" },
     { href: "/dashboard/admin/transactions", label: "Transactions", icon: "wallet" },
+    { href: "/dashboard/admin/reviews", label: "Reviews", icon: "star" },
     { href: "/dashboard/admin/reports", label: "Reports", icon: "flag" },
     { href: "/dashboard/admin/messages", label: "Messages", icon: "message" },
   ],
