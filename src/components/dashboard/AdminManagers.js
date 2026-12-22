@@ -13,8 +13,9 @@ import PageHeader from "@/components/ui/PageHeader";
 import Pagination from "@/components/ui/Pagination";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { PackageCardSkeleton, Skeleton } from "@/components/ui/Skeleton";
+import PartnerRequestModal from "@/components/dashboard/PartnerRequestModal";
 import { apiFetch, buildQuery } from "@/lib/api";
-import { getEntity, getEntityId, getItems } from "@/lib/format";
+import { formatDateTime, getEntity, getEntityId, getItems } from "@/lib/format";
 
 const PAGE_SIZE = 9;
 
@@ -49,7 +50,36 @@ function getManagerCounts(manager) {
 }
 
 function getRequestStatus(request) {
-  return String(request?.status || "pending").toLowerCase();
+  const status = String(request?.status || "open").toLowerCase();
+  return status === "pending" ? "open" : status;
+}
+
+function getRequestApplicantName(request) {
+  return (
+    request?.userName ||
+    request?.name ||
+    request?.applicantName ||
+    "Applicant"
+  );
+}
+
+function getRequestApplicantEmail(request) {
+  return (
+    request?.userEmail ||
+    request?.email ||
+    request?.applicantEmail ||
+    "No email provided"
+  );
+}
+
+function getRequestDate(request) {
+  return (
+    request?.createdAt ||
+    request?.submittedAt ||
+    request?.date ||
+    request?.updatedAt ||
+    ""
+  );
 }
 
 function AddManagerModal({ onClose, onAdded }) {
@@ -180,6 +210,7 @@ export default function AdminManagers() {
   const [requestsToken, setRequestsToken] = useState(0);
   const [requestAction, setRequestAction] = useState(null);
   const [processingRequest, setProcessingRequest] = useState(false);
+  const [selectedRequest, setSelectedRequest] = useState(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -284,6 +315,7 @@ export default function AdminManagers() {
         }
 
         setRequests(getItems(response));
+        setRequestsError("");
       } catch (fetchError) {
         if (fetchError?.name === "AbortError" || controller.signal.aborted) {
           return;
@@ -378,17 +410,28 @@ export default function AdminManagers() {
     setProcessingRequest(true);
 
     try {
-      await apiFetch(`/admin/partner-requests/${requestId}/${action}`, {
+      const response = await apiFetch(`/admin/partner-requests/${requestId}/${action}`, {
         method: "PATCH",
       });
       const nextStatus = action === "approve" ? "approved" : "rejected";
+      const updatedRequest = getEntity(response, "partnerRequest");
+      const mergedRequest = {
+        ...request,
+        ...(updatedRequest && typeof updatedRequest === "object" ? updatedRequest : {}),
+        status: nextStatus,
+      };
 
       setRequests((current) =>
         current.map((item) =>
           getEntityId(item) === requestId
-            ? { ...item, status: nextStatus }
+            ? { ...item, ...mergedRequest }
             : item,
         ),
+      );
+      setSelectedRequest((current) =>
+        current && getEntityId(current) === requestId
+          ? { ...current, ...mergedRequest }
+          : current,
       );
       setRequestAction(null);
       toast.success(
@@ -398,6 +441,12 @@ export default function AdminManagers() {
       );
       setRequestsToken((value) => value + 1);
       setRequestsLoading(true);
+
+      if (action === "approve") {
+        setError("");
+        setLoading(true);
+        setReloadToken((value) => value + 1);
+      }
     } catch (actionError) {
       toast.error(
         actionError.message || "Could not update this partner request.",
@@ -730,13 +779,22 @@ export default function AdminManagers() {
               icon="briefcase"
               title="No partner requests yet"
               description="Applications submitted through the Become a Partner page will appear here."
+              actionLabel="Refresh"
+              onAction={refresh}
             />
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
               {requests.map((request, index) => {
                 const status = getRequestStatus(request);
                 const requestId = getEntityId(request);
-                const pending = status === "pending";
+                const pending = status === "open";
+                const applicantName = getRequestApplicantName(request);
+                const applicantEmail = getRequestApplicantEmail(request);
+                const submittedAt = getRequestDate(request);
+                const actionLoading =
+                  processingRequest &&
+                  Boolean(requestAction?.request) &&
+                  getEntityId(requestAction.request) === requestId;
 
                 return (
                   <motion.article
@@ -754,66 +812,112 @@ export default function AdminManagers() {
                         <h2 className="truncate font-serif text-lg font-semibold text-base-content">
                           {request.businessName || "Untitled business"}
                         </h2>
-                        <p className="truncate text-xs text-base-content/55">
-                          {request.name || request.userName || "Applicant"}
-                          {request.email
-                            ? ` · ${request.email}`
-                            : request.userEmail
-                              ? ` · ${request.userEmail}`
-                              : ""}
+                        <p className="mt-1 flex items-center gap-1.5 text-xs text-base-content/65">
+                          <Icon
+                            name="user"
+                            className="h-3.5 w-3.5 shrink-0 text-secondary"
+                          />
+                          <span className="truncate">{applicantName}</span>
+                        </p>
+                        <p className="mt-1 flex items-center gap-1.5 text-xs text-base-content/55">
+                          <Icon
+                            name="mail"
+                            className="h-3.5 w-3.5 shrink-0 text-secondary"
+                          />
+                          <span className="break-all">{applicantEmail}</span>
                         </p>
                       </div>
                       <StatusBadge status={status} />
                     </div>
 
                     <div className="mt-4 flex-1 space-y-2 text-sm text-base-content/70">
-                      {request.phone ? (
-                        <p className="flex items-start gap-2">
-                          <Icon
-                            name="phone"
-                            className="mt-0.5 h-4 w-4 shrink-0 text-secondary"
-                          />
-                          <span>{request.phone}</span>
-                        </p>
-                      ) : null}
-                      {request.address ? (
-                        <p className="flex items-start gap-2">
-                          <Icon
-                            name="mapPin"
-                            className="mt-0.5 h-4 w-4 shrink-0 text-secondary"
-                          />
-                          <span>{request.address}</span>
-                        </p>
-                      ) : null}
-                      <p className="rounded-lg bg-base-200/60 p-3 text-xs leading-relaxed text-base-content/70">
+                      <p className="flex items-start gap-2">
+                        <Icon
+                          name="phone"
+                          className="mt-0.5 h-4 w-4 shrink-0 text-secondary"
+                        />
+                        <span>{request.phone || "No phone provided"}</span>
+                      </p>
+                      <p className="flex items-start gap-2">
+                        <Icon
+                          name="mapPin"
+                          className="mt-0.5 h-4 w-4 shrink-0 text-secondary"
+                        />
+                        <span>{request.address || "No address provided"}</span>
+                      </p>
+                      <p className="whitespace-pre-line rounded-lg bg-base-200/60 p-3 text-xs leading-relaxed text-base-content/70">
                         {request.message || "No message was included."}
+                      </p>
+                      <p className="flex items-center gap-2 text-xs text-base-content/55">
+                        <Icon
+                          name="calendar"
+                          className="h-4 w-4 shrink-0 text-secondary"
+                        />
+                        <span>Submitted {formatDateTime(submittedAt)}</span>
                       </p>
                     </div>
 
-                    {pending ? (
-                      <div className="mt-5 flex flex-col gap-2 border-t border-base-300 pt-4 sm:flex-row">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setRequestAction({ request, action: "approve" })
-                          }
-                          className="btn btn-primary btn-sm flex-1 font-medium"
-                        >
-                          <Icon name="check" className="h-4 w-4" />
-                          Approve
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setRequestAction({ request, action: "reject" })
-                          }
-                          className="btn btn-outline btn-error btn-sm flex-1 font-medium"
-                        >
-                          <Icon name="x" className="h-4 w-4" />
-                          Reject
-                        </button>
-                      </div>
-                    ) : null}
+                    <div className="mt-5 space-y-2 border-t border-base-300 pt-4">
+                      {pending ? (
+                        <div className="flex flex-col gap-2 sm:flex-row">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRequestAction({ request, action: "approve" })
+                            }
+                            disabled={actionLoading}
+                            className="btn btn-primary btn-sm flex-1 font-medium"
+                          >
+                            {actionLoading && requestAction?.action === "approve" ? (
+                              <span className="loading loading-spinner loading-xs" />
+                            ) : (
+                              <Icon name="check" className="h-4 w-4" />
+                            )}
+                            {actionLoading && requestAction?.action === "approve"
+                              ? "Approving..."
+                              : "Approve"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRequestAction({ request, action: "reject" })
+                            }
+                            disabled={actionLoading}
+                            className="btn btn-outline btn-error btn-sm flex-1 font-medium"
+                          >
+                            {actionLoading && requestAction?.action === "reject" ? (
+                              <span className="loading loading-spinner loading-xs" />
+                            ) : (
+                              <Icon name="x" className="h-4 w-4" />
+                            )}
+                            {actionLoading && requestAction?.action === "reject"
+                              ? "Rejecting..."
+                              : "Reject"}
+                          </button>
+                        </div>
+                      ) : (
+                        <p className="flex items-center justify-between rounded-lg bg-base-200/60 px-3 py-2 text-xs font-medium text-base-content/65">
+                          <span>Final status</span>
+                          <span className="flex items-center gap-1.5 text-base-content">
+                            <Icon
+                              name={status === "approved" ? "check" : "x"}
+                              className={`h-3.5 w-3.5 ${
+                                status === "approved" ? "text-success" : "text-error"
+                              }`}
+                            />
+                            {status === "approved" ? "Approved" : "Rejected"}
+                          </span>
+                        </p>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedRequest(request)}
+                        className="btn btn-outline btn-primary btn-sm w-full font-medium"
+                      >
+                        <Icon name="eye" className="h-4 w-4" />
+                        View details
+                      </button>
+                    </div>
                   </motion.article>
                 );
               })}
@@ -875,6 +979,13 @@ export default function AdminManagers() {
           }
         }}
       />
+
+      {selectedRequest ? (
+        <PartnerRequestModal
+          request={selectedRequest}
+          onClose={() => setSelectedRequest(null)}
+        />
+      ) : null}
     </div>
   );
 }

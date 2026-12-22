@@ -174,6 +174,7 @@ export function getStatusTone(status) {
     case "success":
       return "success";
     case "pending":
+    case "open":
     case "pending_payment":
     case "preparation":
     case "draft":
