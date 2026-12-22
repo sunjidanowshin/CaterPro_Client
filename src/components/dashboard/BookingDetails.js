@@ -61,6 +61,7 @@ export default function BookingDetails({ bookingId }) {
   const [error, setError] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [reported, setReported] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
 
@@ -200,10 +201,15 @@ export default function BookingDetails({ bookingId }) {
           <button
             type="button"
             onClick={() => setReportOpen(true)}
-            className="btn btn-outline border-base-300 btn-sm font-medium"
+            disabled={reported}
+            className={`btn btn-sm font-medium ${
+              reported
+                ? "btn-outline border-success/40 text-success"
+                : "btn-outline border-base-300"
+            }`}
           >
-            <Icon name="flag" className="h-4 w-4" />
-            Report an issue
+            <Icon name={reported ? "check" : "flag"} className="h-4 w-4" />
+            {reported ? "Report submitted" : "Report an issue"}
           </button>
           {canCancelBooking(booking) ? (
             <button
@@ -494,6 +500,7 @@ export default function BookingDetails({ bookingId }) {
       {reportOpen ? (
         <ReportIssueModal
           booking={booking}
+          onReported={() => setReported(true)}
           onClose={() => setReportOpen(false)}
         />
       ) : null}

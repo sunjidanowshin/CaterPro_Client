@@ -65,6 +65,7 @@ export default function ManagerEvents() {
   const [view, setView] = useState("active");
   const [detailBooking, setDetailBooking] = useState(null);
   const [reportBooking, setReportBooking] = useState(null);
+  const [reportedIds, setReportedIds] = useState([]);
   const [statusTarget, setStatusTarget] = useState(null);
   const [updating, setUpdating] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
@@ -100,6 +101,16 @@ export default function ManagerEvents() {
     loadBookings();
     return () => controller.abort();
   }, [reloadToken]);
+
+  function markReported(bookingId) {
+    if (!bookingId) {
+      return;
+    }
+
+    setReportedIds((current) =>
+      current.includes(bookingId) ? current : [...current, bookingId],
+    );
+  }
 
   const activeEvents = useMemo(
     () =>
@@ -272,6 +283,7 @@ export default function ManagerEvents() {
           <AnimatePresence initial={false}>
             {visibleEvents.map((booking, index) => {
               const bookingId = getEntityId(booking);
+              const reported = reportedIds.includes(bookingId);
               const action = NEXT_ACTIONS[booking.status];
               const image = booking.packageImage || getCategoryImage(booking.packageCategory);
               const imageFallback = getCategoryImage(booking.packageCategory);
@@ -361,10 +373,15 @@ export default function ManagerEvents() {
                         <button
                           type="button"
                           onClick={() => setReportBooking(booking)}
-                          className="btn btn-outline border-base-300 btn-sm font-medium"
+                          disabled={reported}
+                          className={`btn btn-sm font-medium ${
+                            reported
+                              ? "btn-outline border-success/40 text-success"
+                              : "btn-outline border-base-300"
+                          }`}
                         >
-                          <Icon name="flag" className="h-4 w-4" />
-                          Report an issue
+                          <Icon name={reported ? "check" : "flag"} className="h-4 w-4" />
+                          {reported ? "Report submitted" : "Report an issue"}
                         </button>
                         {action ? (
                           <button
@@ -402,10 +419,22 @@ export default function ManagerEvents() {
               <button
                 type="button"
                 onClick={() => setReportBooking(detailBooking)}
-                className="btn btn-outline border-base-300 btn-sm font-medium"
+                disabled={reportedIds.includes(getEntityId(detailBooking))}
+                className={`btn btn-sm font-medium ${
+                  reportedIds.includes(getEntityId(detailBooking))
+                    ? "btn-outline border-success/40 text-success"
+                    : "btn-outline border-base-300"
+                }`}
               >
-                <Icon name="flag" className="h-4 w-4" />
-                Report an issue
+                <Icon
+                  name={
+                    reportedIds.includes(getEntityId(detailBooking)) ? "check" : "flag"
+                  }
+                  className="h-4 w-4"
+                />
+                {reportedIds.includes(getEntityId(detailBooking))
+                  ? "Report submitted"
+                  : "Report an issue"}
               </button>
               {NEXT_ACTIONS[detailBooking.status] ? (
                 <button
@@ -424,6 +453,7 @@ export default function ManagerEvents() {
       {reportBooking ? (
         <ReportIssueModal
           booking={reportBooking}
+          onReported={markReported}
           onClose={() => setReportBooking(null)}
         />
       ) : null}
