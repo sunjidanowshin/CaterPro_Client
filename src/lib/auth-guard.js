@@ -15,13 +15,9 @@ export const getServerSession = cache(async () => {
     return null;
   }
 
-  try {
-    const requestHeaders = await headers();
-    const session = await getAuth().api.getSession({ headers: requestHeaders });
-    return session || null;
-  } catch {
-    return null;
-  }
+  const requestHeaders = await headers();
+  const session = await getAuth().api.getSession({ headers: requestHeaders });
+  return session || null;
 });
 
 export async function requireUser() {

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import GoogleAuthButton from "@/components/GoogleAuthButton";
+import { clearAuthTokenCache } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import {
   getDashboardPath,
@@ -58,6 +59,7 @@ export default function RegisterForm() {
         return;
       }
 
+      clearAuthTokenCache();
       toast.success("Account created. Welcome to CaterPro!");
       router.push(getDashboardPath(data?.user?.role || "customer"));
       router.refresh();

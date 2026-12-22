@@ -54,6 +54,10 @@ function createAuth() {
     baseURL,
     secret,
     database: mongodbAdapter(mongoClient.db()),
+    session: {
+      expiresIn: 60 * 60 * 24 * 7,
+      updateAge: 60 * 60 * 24,
+    },
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 6,
@@ -100,6 +104,7 @@ function createAuth() {
     plugins: [
       jwt({
         jwt: {
+          expirationTime: "1h",
           definePayload: ({ user }) => ({
             id: user.id,
             name: user.name,

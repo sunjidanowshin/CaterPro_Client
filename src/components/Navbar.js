@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+import { clearAuthTokenCache } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import { getDashboardPath, getRoleLabel } from "@/lib/validation";
 import NotificationBell from "@/components/NotificationBell";
@@ -51,6 +52,7 @@ export default function Navbar() {
         return;
       }
 
+      clearAuthTokenCache();
       setMobileOpen(false);
       toast.success("You have been logged out.");
       router.push("/");
