@@ -104,7 +104,7 @@ function AddManagerModal({ onClose, onAdded }) {
         method: "POST",
         body: { email: trimmed },
       });
-      toast.success("Manager account added. A temporary password has been emailed if supported.");
+      toast.success("User authorized as a catering manager.");
       onAdded?.();
       onClose?.();
     } catch (submitError) {
@@ -122,7 +122,7 @@ function AddManagerModal({ onClose, onAdded }) {
       open
       onClose={onClose}
       title="Add a manager"
-      description="Enter the email address of the person you want to add as a catering manager."
+      description="Enter the email address of an existing customer account to authorize as a catering manager."
       size="sm"
       closeDisabled={submitting}
     >
