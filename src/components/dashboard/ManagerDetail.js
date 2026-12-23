@@ -313,7 +313,7 @@ export default function ManagerDetail({ managerId }) {
                     </p>
                     <div className="mt-3 flex items-center justify-between border-t border-base-300 pt-3">
                       <span className="text-sm font-semibold text-primary">
-                        {formatCurrency(pkg.price ?? pkg.basePrice ?? 0)}
+                        {formatCurrency(pkg.pricePerPerson)}
                       </span>
                       {id ? (
                         <Link
