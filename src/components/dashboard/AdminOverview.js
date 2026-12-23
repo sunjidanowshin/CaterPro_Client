@@ -214,14 +214,14 @@ export default function AdminOverview({ user }) {
         ) : (
           <>
             <StatCard
-              label="Customers"
+              label="Total registered customers"
               value={customersCount}
               icon="users"
               accent="primary"
               hint="Registered customer accounts"
             />
             <StatCard
-              label="Managers"
+              label="Total catering managers"
               value={managersCount}
               icon="building"
               accent="info"
@@ -230,32 +230,34 @@ export default function AdminOverview({ user }) {
               }`}
             />
             <StatCard
-              label="Catering packages"
+              label="Total catering packages"
               value={packagesCount}
               icon="package"
               accent="secondary"
               hint={`${availablePackagesCount} available to customers`}
             />
             <StatCard
-              label="All bookings"
+              label="Total bookings"
               value={bookingsCount}
               icon="calendar"
               accent="success"
-              hint={`${completedCount} completed events`}
+              hint={`${pendingCount} pending ${
+                pendingCount === 1 ? "request" : "requests"
+              }`}
             />
             <StatCard
-              label="Pending booking requests"
-              value={pendingCount}
-              icon="clock"
-              accent="warning"
-              hint="Waiting for manager response"
+              label="Total completed events"
+              value={completedCount}
+              icon="check"
+              accent="primary"
+              hint="Bookings marked completed by managers"
             />
             <StatCard
-              label="Platform revenue"
+              label="Total revenue received"
               value={formatCurrency(paidRevenue)}
               icon="wallet"
               accent="secondary"
-              hint="Across paid bookings"
+              hint="From verified paid bookings"
             />
           </>
         )}
