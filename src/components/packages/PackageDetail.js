@@ -299,6 +299,7 @@ export default function PackageDetail({ packageId }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [bookingOpen, setBookingOpen] = useState(false);
+  const [activeImage, setActiveImage] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -390,6 +391,17 @@ export default function PackageDetail({ packageId }) {
 
   const image = getPackageImage(pkg);
   const imageFallback = getCategoryImage(pkg.category);
+  const activeImageSrc = activeImage || image;
+  const galleryImages = [
+    image,
+    ...menuItems.map((item) =>
+      typeof item?.image === "string" ? item.image.trim() : "",
+    ),
+  ]
+    .filter(
+      (src, index, list) => Boolean(src) && list.indexOf(src) === index,
+    )
+    .slice(0, 5);
   const manager = pkg.manager || {};
   const managerName = pkg.businessName || pkg.managerName || getManagerName(manager);
   const contactName = pkg.managerName || manager.name || "";
@@ -416,25 +428,62 @@ export default function PackageDetail({ packageId }) {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4 }}
-            className="relative aspect-[16/10] w-full overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm"
+            className="space-y-3"
           >
-            <SmartImage
-              src={image}
-              fallbackSrc={imageFallback}
-              alt={pkg.name || "Catering package"}
-              icon="utensils"
-              iconClassName="h-16 w-16 opacity-40"
-            />
-            <div className="absolute left-4 top-4 flex flex-wrap gap-2">
-              <span className="badge badge-secondary border-none font-medium shadow-sm">
-                {getCategoryName(pkg.category)}
-              </span>
-              {pkg.featured ? (
-                <span className="badge badge-primary border-none font-medium text-primary-content shadow-sm">
-                  Featured
+            <div className="relative aspect-[16/10] w-full overflow-hidden rounded-box border border-base-300 bg-base-100 shadow-sm">
+              <SmartImage
+                src={activeImageSrc}
+                fallbackSrc={imageFallback}
+                alt={pkg.name || "Catering package"}
+                icon="utensils"
+                iconClassName="h-16 w-16 opacity-40"
+              />
+              <div className="absolute left-4 top-4 flex flex-wrap gap-2">
+                <span className="badge badge-secondary border-none font-medium shadow-sm">
+                  {getCategoryName(pkg.category)}
                 </span>
-              ) : null}
+                {pkg.featured ? (
+                  <span className="badge badge-primary border-none font-medium text-primary-content shadow-sm">
+                    Featured
+                  </span>
+                ) : null}
+              </div>
             </div>
+
+            {galleryImages.length > 1 ? (
+              <div>
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-base-content/55">
+                  Package photos
+                </p>
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {galleryImages.map((src, index) => {
+                    const selected = activeImageSrc === src;
+
+                    return (
+                      <button
+                        key={`${src}-${index}`}
+                        type="button"
+                        onClick={() => setActiveImage(src)}
+                        aria-label={`Show package photo ${index + 1}`}
+                        aria-pressed={selected}
+                        className={`relative h-16 w-24 shrink-0 overflow-hidden rounded-lg border-2 bg-base-200 transition ${
+                          selected
+                            ? "border-primary ring-2 ring-primary/20"
+                            : "border-base-300 hover:border-secondary"
+                        }`}
+                      >
+                        <SmartImage
+                          src={src}
+                          alt={`${pkg.name || "Package"} photo ${index + 1}`}
+                          icon="utensils"
+                          iconClassName="h-5 w-5"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
           </motion.div>
 
           <motion.div
