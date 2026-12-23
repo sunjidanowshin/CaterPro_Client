@@ -9,6 +9,7 @@ import AssistantChat from "@/components/chat/AssistantChat";
 import NotificationBell from "@/components/NotificationBell";
 import Icon from "@/components/ui/Icon";
 import Logo from "@/components/ui/Logo";
+import { clearAuthTokenCache } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
 import { getDashboardPath, getRoleLabel, normalizeRole } from "@/lib/validation";
 import Avatar from "@/components/ui/Avatar";
@@ -76,6 +77,7 @@ export default function DashboardShell({ user, children }) {
         return;
       }
 
+      clearAuthTokenCache();
       toast.success("You have been logged out.");
       router.push("/");
       router.refresh();
