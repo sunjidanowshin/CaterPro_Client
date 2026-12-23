@@ -12,52 +12,63 @@ import EmptyState from "@/components/ui/EmptyState";
 import Icon from "@/components/ui/Icon";
 import { RatingStars } from "@/components/ui/RatingStars";
 import { PackageCardSkeleton } from "@/components/ui/Skeleton";
+import SmartImage from "@/components/ui/SmartImage";
 import { apiFetch } from "@/lib/api";
 import { formatCurrency, getCategoryImage, getCategoryName, getItems } from "@/lib/format";
+
+const HERO_IMAGE =
+  "https://images.unsplash.com/photo-1555244162-803834f70033?auto=format&fit=crop&w=1200&q=80";
+const HERO_IMAGE_FALLBACK =
+  "https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=1200&q=80";
 
 const STEPS = [
   {
     icon: "search",
-    title: "Browse packages",
-    text: "Compare menus, pricing, and minimum guest counts from trusted local caterers.",
+    title: "Explore catering packages",
+    text: "Compare menus, fixed per-person pricing, and minimum guest counts from trusted local caterers.",
   },
   {
     icon: "calendar",
-    title: "Pick your details",
-    text: "Choose your event date, guest count, venue, and any special requests.",
+    title: "Submit your event requirements",
+    text: "Pick your event date, guest count, venue, and any special requests.",
   },
   {
     icon: "check",
-    title: "Confirm your booking",
-    text: "Send your request and get a clear answer from the catering manager.",
+    title: "Confirm your quotation",
+    text: "Send your request, review the total, and get a clear confirmation from the catering manager.",
   },
   {
     icon: "sparkles",
-    title: "Enjoy the occasion",
-    text: "Track preparation and event day progress from your dashboard.",
+    title: "Enjoy your event",
+    text: "Track preparation and event-day progress from your dashboard, then pay online once the service is complete.",
   },
 ];
 
 const FEATURES = [
   {
-    icon: "utensils",
-    title: "Curated menus",
-    text: "Every package includes a full menu breakdown, not just a mysterious list of dishes.",
-  },
-  {
     icon: "shield",
-    title: "Transparent booking",
-    text: "See estimated totals before you request, then track every status update in one place.",
+    title: "Verified Catering Partners",
+    text: "Our admin team reviews and authorizes every catering business before its packages go live.",
   },
   {
-    icon: "users",
-    title: "Trusted partners",
-    text: "Managers are reviewed by our admin team so you can book with more confidence.",
+    icon: "package",
+    title: "Flexible Catering Packages",
+    text: "Browse menus across categories and find a package with the right dishes for your event.",
   },
   {
-    icon: "clock",
-    title: "Less back-and-forth",
-    text: "Requests, confirmations, and event progress stay organized in your dashboard.",
+    icon: "wallet",
+    title: "Transparent Pricing",
+    text: "Every package shows a fixed price per person and minimum guest count, so totals are clear before you request.",
+  },
+  {
+    icon: "calendar",
+    title: "Easy Booking Management",
+    text: "Send requests, track confirmations, follow event progress, and keep every update in one dashboard.",
+  },
+  {
+    icon: "check",
+    title: "Secure Online Payments",
+    text: "Pay the full booking amount online only after the catering service is completed and verified.",
   },
 ];
 
@@ -213,11 +224,11 @@ export default function HomePage() {
 
             <div className="mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
               <Link href="/packages" className="btn btn-primary btn-lg font-medium shadow-lg shadow-primary/20">
-                Browse Packages
+                Explore Catering Services
                 <Icon name="arrowRight" className="h-5 w-5" />
               </Link>
               <Link href="/partner" className="btn btn-outline btn-primary btn-lg font-medium">
-                Become a Partner
+                Become a Catering Partner
                 <Icon name="briefcase" className="h-5 w-5" />
               </Link>
             </div>
@@ -259,14 +270,19 @@ export default function HomePage() {
                 </span>
               </div>
 
-              <div className="mt-5 overflow-hidden rounded-xl bg-gradient-to-br from-primary/10 via-secondary/15 to-base-200 p-5">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-content">
-                    <Icon name="utensils" className="h-6 w-6" />
-                  </span>
-                  <div>
-                    <p className="font-medium text-base-content">Seasonal grazing menu</p>
-                    <p className="text-xs text-base-content/60">120 guests &middot; 4 courses</p>
+              <div className="mt-5 overflow-hidden rounded-xl border border-base-300 bg-base-200">
+                <div className="relative aspect-[16/10] w-full">
+                  <SmartImage
+                    src={HERO_IMAGE}
+                    fallbackSrc={HERO_IMAGE_FALLBACK}
+                    alt="Catering spread prepared for a special event"
+                    className="h-full w-full object-cover"
+                    icon="utensils"
+                    iconClassName="h-12 w-12 opacity-50"
+                  />
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-neutral/90 via-neutral/45 to-transparent p-4">
+                    <p className="font-medium text-neutral-content">Seasonal grazing menu</p>
+                    <p className="text-xs text-neutral-content/80">120 guests &middot; 4 courses</p>
                   </div>
                 </div>
               </div>
@@ -462,8 +478,8 @@ export default function HomePage() {
               <SectionHeading
                 align="left"
                 eyebrow="Why CaterPro"
-                title="Thoughtful details, from menu to main event"
-                description="We built CaterPro to make catering feel less like a mystery and more like a well-planned dinner party."
+                title="Why Choose CaterPro?"
+                description="From verified partners and transparent pricing to secure post-service payments, every detail is built to make planning feel effortless."
               />
             </Reveal>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -554,7 +570,7 @@ export default function HomePage() {
                 </div>
                 <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
                   <Link href="/partner" className="btn btn-secondary font-medium">
-                    Become a Partner
+                    Become a Catering Partner
                     <Icon name="arrowRight" className="h-4 w-4" />
                   </Link>
                   <Link href="/contact" className="btn btn-outline border-primary-content/40 font-medium text-primary-content hover:border-secondary hover:bg-secondary hover:text-secondary-content">
