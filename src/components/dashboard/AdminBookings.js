@@ -44,6 +44,8 @@ export default function AdminBookings() {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [paymentFilter, setPaymentFilter] = useState("");
+  const [managerFilter, setManagerFilter] = useState("");
+  const [managers, setManagers] = useState([]);
   const [eventDate, setEventDate] = useState("");
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -69,10 +71,34 @@ export default function AdminBookings() {
     return () => clearTimeout(timer);
   }, [search, debouncedSearch]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadManagers() {
+      try {
+        const response = await apiFetch("/admin/managers", {
+          signal: controller.signal,
+        });
+
+        if (!controller.signal.aborted) {
+          setManagers(getItems(response));
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setManagers([]);
+        }
+      }
+    }
+
+    loadManagers();
+    return () => controller.abort();
+  }, []);
+
   const query = buildQuery({
     search: debouncedSearch,
     status: statusFilter,
     paymentStatus: paymentFilter,
+    managerId: managerFilter,
     eventDate,
     page,
     limit: PAGE_SIZE,
@@ -121,7 +147,12 @@ export default function AdminBookings() {
   }, [query, reloadToken]);
 
   const hasFilters = Boolean(
-    search.trim() || statusFilter || paymentFilter || eventDate || page !== 1,
+    search.trim() ||
+      statusFilter ||
+      paymentFilter ||
+      managerFilter ||
+      eventDate ||
+      page !== 1,
   );
 
   function refresh() {
@@ -132,13 +163,19 @@ export default function AdminBookings() {
 
   function clearFilters() {
     const changed = Boolean(
-      debouncedSearch || statusFilter || paymentFilter || eventDate || page !== 1,
+      debouncedSearch ||
+        statusFilter ||
+        paymentFilter ||
+        managerFilter ||
+        eventDate ||
+        page !== 1,
     );
 
     setSearch("");
     setDebouncedSearch("");
     setStatusFilter("");
     setPaymentFilter("");
+    setManagerFilter("");
     setEventDate("");
     setPage(1);
     setLoading(changed);
@@ -207,7 +244,7 @@ export default function AdminBookings() {
       />
 
       <div className="rounded-box border border-base-300 bg-base-100 p-4 shadow-sm sm:p-5">
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           <div>
             <label
               htmlFor="admin-booking-search"
@@ -287,6 +324,42 @@ export default function AdminBookings() {
 
           <div>
             <label
+              htmlFor="admin-booking-manager"
+              className="mb-1 block text-xs font-semibold uppercase tracking-wide text-base-content/55"
+            >
+              Catering manager
+            </label>
+            <select
+              id="admin-booking-manager"
+              value={managerFilter}
+              onChange={(event) => {
+                setManagerFilter(event.target.value);
+                setPage(1);
+                setLoading(true);
+                setError("");
+              }}
+              className="select select-primary w-full"
+            >
+              <option value="">All managers</option>
+              {managers.map((manager, index) => {
+                const managerId = getEntityId(manager);
+                const label =
+                  manager.businessName ||
+                  manager.name ||
+                  manager.email ||
+                  "Catering manager";
+
+                return (
+                  <option key={managerId || index} value={managerId || ""}>
+                    {label}
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+
+          <div>
+            <label
               htmlFor="admin-booking-date"
               className="mb-1 block text-xs font-semibold uppercase tracking-wide text-base-content/55"
             >
@@ -342,7 +415,7 @@ export default function AdminBookings() {
           title={hasFilters ? "No bookings match those filters" : "No bookings yet"}
           description={
             hasFilters
-              ? "Try a different search, status, payment status, or event date."
+              ? "Try a different search, manager, status, payment status, or event date."
               : "Customer booking requests across all managers will appear here."
           }
           actionLabel={hasFilters ? "Clear filters" : undefined}
