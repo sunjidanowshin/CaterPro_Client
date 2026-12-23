@@ -3,7 +3,7 @@ import { getAuth } from "@/lib/auth";
 
 const handlers = toNextJsHandler((request) => getAuth().handler(request));
 
-function handleAuthRequest(request) {
+async function handleAuthRequest(request) {
   if (!process.env.MONGODB_URI || !process.env.BETTER_AUTH_SECRET) {
     return Response.json(
       {
@@ -20,7 +20,18 @@ function handleAuthRequest(request) {
     return new Response("Method Not Allowed", { status: 405 });
   }
 
-  return handler(request);
+  try {
+    return await handler(request);
+  } catch (error) {
+    console.error("Authentication request failed:", error);
+    return Response.json(
+      {
+        message:
+          "Authentication is temporarily unavailable. Please try again.",
+      },
+      { status: 503 },
+    );
+  }
 }
 
 export const GET = handleAuthRequest;

@@ -15,9 +15,16 @@ export const getServerSession = cache(async () => {
     return null;
   }
 
-  const requestHeaders = await headers();
-  const session = await getAuth().api.getSession({ headers: requestHeaders });
-  return session || null;
+  try {
+    const requestHeaders = await headers();
+    const session = await getAuth().api.getSession({
+      headers: requestHeaders,
+    });
+    return session || null;
+  } catch (error) {
+    console.error("Failed to get server session:", error);
+    return null;
+  }
 });
 
 export async function requireUser() {
