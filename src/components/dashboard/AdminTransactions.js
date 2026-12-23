@@ -12,6 +12,7 @@ import StatusBadge from "@/components/ui/StatusBadge";
 import { StatCardSkeleton, TableSkeleton } from "@/components/ui/Skeleton";
 import { apiFetch, buildQuery } from "@/lib/api";
 import { formatCurrency, formatDate, getEntityId, getItems } from "@/lib/format";
+import { getAwaitingPaymentList, getStats } from "@/lib/stats";
 import {
   enrichPaymentPackageNames,
   getPaymentAmount,
@@ -40,6 +41,31 @@ function canRefund(transaction) {
   return isPaidPayment(transaction);
 }
 
+function getAwaitingBookingDetails(item) {
+  const booking = item?.booking && typeof item.booking === "object" ? item.booking : item;
+
+  return {
+    packageName:
+      item?.packageName ||
+      booking?.packageName ||
+      booking?.package?.name ||
+      "Catering package",
+    customerName:
+      item?.customerName ||
+      booking?.customerName ||
+      booking?.customer?.name ||
+      "Customer",
+    managerName:
+      booking?.businessName ||
+      booking?.managerName ||
+      item?.businessName ||
+      item?.managerName ||
+      "",
+    amount: Number(item?.totalAmount ?? item?.amount ?? booking?.totalAmount ?? 0),
+    date: booking?.eventDate || booking?.completedAt || booking?.createdAt || item?.createdAt,
+  };
+}
+
 export default function AdminTransactions() {
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -49,6 +75,35 @@ export default function AdminTransactions() {
   const [refundTarget, setRefundTarget] = useState(null);
   const [refunding, setRefunding] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
+  const [awaitingPayment, setAwaitingPayment] = useState([]);
+  const [awaitingLoading, setAwaitingLoading] = useState(true);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadAwaitingPayment() {
+      try {
+        const response = await apiFetch("/stats/admin", {
+          signal: controller.signal,
+        });
+
+        if (!controller.signal.aborted) {
+          setAwaitingPayment(getAwaitingPaymentList(getStats(response)));
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setAwaitingPayment([]);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setAwaitingLoading(false);
+        }
+      }
+    }
+
+    loadAwaitingPayment();
+    return () => controller.abort();
+  }, [reloadToken]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -203,6 +258,74 @@ export default function AdminTransactions() {
           </>
         )}
       </div>
+
+      <section className="rounded-box border border-base-300 bg-base-100 p-5 shadow-sm sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-serif text-xl font-semibold text-base-content">
+              Completed bookings awaiting payment
+            </h2>
+            <p className="mt-1 text-sm text-base-content/60">
+              Completed events where the customer has not completed payment yet.
+            </p>
+          </div>
+          <span className="badge badge-warning border-none font-medium">
+            {awaitingLoading ? "Loading..." : `${awaitingPayment.length} awaiting`}
+          </span>
+        </div>
+
+        {awaitingLoading ? (
+          <div className="mt-5 grid gap-3 md:grid-cols-2">
+            {Array.from({ length: 2 }).map((_, index) => (
+              <div
+                key={index}
+                className="rounded-box border border-base-300 bg-base-100 p-4"
+              >
+                <div className="h-4 w-1/3 animate-pulse rounded bg-base-300/70" />
+                <div className="mt-3 h-4 w-1/2 animate-pulse rounded bg-base-300/70" />
+              </div>
+            ))}
+          </div>
+        ) : awaitingPayment.length === 0 ? (
+          <p className="mt-5 rounded-box border border-dashed border-base-300 bg-base-200/40 p-5 text-center text-sm text-base-content/60">
+            Every completed event has been paid. Nothing is awaiting payment right now.
+          </p>
+        ) : (
+          <div className="mt-5 grid gap-3 md:grid-cols-2">
+            {awaitingPayment.map((item, index) => {
+              const details = getAwaitingBookingDetails(item);
+
+              return (
+                <div
+                  key={getEntityId(item) || index}
+                  className="rounded-box border border-base-300 bg-base-100 p-4"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-base-content">{details.packageName}</p>
+                      <p className="mt-1 text-sm text-base-content/60">
+                        {details.customerName}
+                        {details.managerName ? ` · ${details.managerName}` : ""}
+                      </p>
+                    </div>
+                    <span className="badge badge-warning border-none font-medium">
+                      Awaiting Payment
+                    </span>
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-base-300 pt-3 text-sm">
+                    <span className="font-semibold text-primary">
+                      {formatCurrency(details.amount)}
+                    </span>
+                    <span className="text-xs text-base-content/50">
+                      {formatDate(details.date)}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       <div className="flex flex-wrap items-center gap-2">
         {FILTERS.map((item) => (
