@@ -7,12 +7,13 @@ import Avatar from "@/components/ui/Avatar";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import EmptyState from "@/components/ui/EmptyState";
 import Icon from "@/components/ui/Icon";
+import Modal from "@/components/ui/Modal";
 import PageHeader from "@/components/ui/PageHeader";
 import Pagination from "@/components/ui/Pagination";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { TableSkeleton } from "@/components/ui/Skeleton";
 import { apiFetch, buildQuery } from "@/lib/api";
-import { getEntityId, getItems } from "@/lib/format";
+import { formatDate, getEntityId, getItems } from "@/lib/format";
 import { getRoleLabel } from "@/lib/validation";
 
 const PAGE_SIZE = 10;
@@ -43,6 +44,7 @@ export default function AdminCustomers() {
   const [reloadToken, setReloadToken] = useState(0);
   const [roleTarget, setRoleTarget] = useState(null);
   const [savingRole, setSavingRole] = useState(false);
+  const [detailUser, setDetailUser] = useState(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -157,7 +159,7 @@ export default function AdminCustomers() {
       <PageHeader
         eyebrow="Admin dashboard"
         title="Customers & users"
-        description="Search customers and update account roles across the CaterPro platform."
+        description="Search customers, view individual account information, and update account roles across the CaterPro platform."
         action={
           <button
             type="button"
@@ -273,13 +275,14 @@ export default function AdminCustomers() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="table min-w-[760px]">
+            <table className="table min-w-[860px]">
               <thead>
                 <tr className="border-base-300 text-xs uppercase tracking-wide text-base-content/55">
                   <th>User</th>
                   <th>Current role</th>
                   <th>Status</th>
                   <th>Change role</th>
+                  <th>Details</th>
                 </tr>
               </thead>
               <tbody>
@@ -338,6 +341,17 @@ export default function AdminCustomers() {
                           ))}
                         </select>
                       </td>
+                      <td>
+                        <button
+                          type="button"
+                          onClick={() => setDetailUser(user)}
+                          className="btn btn-outline btn-primary btn-xs font-medium"
+                          aria-label={`View details for ${user.name || "user"}`}
+                        >
+                          <Icon name="eye" className="h-3.5 w-3.5" />
+                          View
+                        </button>
+                      </td>
                     </motion.tr>
                   );
                 })}
@@ -358,6 +372,101 @@ export default function AdminCustomers() {
           }}
         />
       ) : null}
+
+      <Modal
+        open={Boolean(detailUser)}
+        onClose={() => setDetailUser(null)}
+        title={detailUser?.name || "User details"}
+        description="Account information for this CaterPro user."
+        size="md"
+      >
+        {detailUser ? (
+          <div className="space-y-5">
+            <div className="flex items-center gap-4 rounded-box border border-base-300 bg-base-200/40 p-4">
+              <Avatar user={detailUser} size="lg" />
+              <div className="min-w-0">
+                <p className="truncate font-serif text-lg font-semibold text-base-content">
+                  {detailUser.name || "Unnamed user"}
+                </p>
+                <p className="truncate text-sm text-base-content/60">
+                  {detailUser.email || "No email"}
+                </p>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <span className="badge badge-outline border-base-300 text-xs font-medium">
+                    {getRoleLabel(detailUser.role)}
+                  </span>
+                  <StatusBadge
+                    status={detailUser.active !== false ? "active" : "inactive"}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <dl className="grid gap-3 text-sm sm:grid-cols-2">
+              <div className="rounded-box border border-base-300 p-3">
+                <dt className="text-xs font-semibold uppercase tracking-wide text-base-content/55">
+                  User ID
+                </dt>
+                <dd className="mt-1 break-all font-medium text-base-content">
+                  {getEntityId(detailUser) || "—"}
+                </dd>
+              </div>
+              <div className="rounded-box border border-base-300 p-3">
+                <dt className="text-xs font-semibold uppercase tracking-wide text-base-content/55">
+                  Phone
+                </dt>
+                <dd className="mt-1 break-words font-medium text-base-content">
+                  {detailUser.phone || "Not provided"}
+                </dd>
+              </div>
+              <div className="rounded-box border border-base-300 p-3 sm:col-span-2">
+                <dt className="text-xs font-semibold uppercase tracking-wide text-base-content/55">
+                  Address
+                </dt>
+                <dd className="mt-1 break-words font-medium text-base-content">
+                  {detailUser.address || "Not provided"}
+                </dd>
+              </div>
+              {detailUser.businessName || detailUser.businessDescription ? (
+                <>
+                  <div className="rounded-box border border-base-300 p-3">
+                    <dt className="text-xs font-semibold uppercase tracking-wide text-base-content/55">
+                      Business name
+                    </dt>
+                    <dd className="mt-1 break-words font-medium text-base-content">
+                      {detailUser.businessName || "Not provided"}
+                    </dd>
+                  </div>
+                  <div className="rounded-box border border-base-300 p-3">
+                    <dt className="text-xs font-semibold uppercase tracking-wide text-base-content/55">
+                      Business description
+                    </dt>
+                    <dd className="mt-1 break-words font-medium text-base-content">
+                      {detailUser.businessDescription || "Not provided"}
+                    </dd>
+                  </div>
+                </>
+              ) : null}
+              <div className="rounded-box border border-base-300 p-3">
+                <dt className="text-xs font-semibold uppercase tracking-wide text-base-content/55">
+                  Joined
+                </dt>
+                <dd className="mt-1 font-medium text-base-content">
+                  {formatDate(detailUser.createdAt)}
+                </dd>
+              </div>
+              <div className="rounded-box border border-base-300 p-3">
+                <dt className="text-xs font-semibold uppercase tracking-wide text-base-content/55">
+                  Last updated
+                </dt>
+                <dd className="mt-1 font-medium text-base-content">
+                  {formatDate(detailUser.updatedAt)}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        ) : null}
+      </Modal>
 
       <ConfirmDialog
         open={Boolean(roleTarget)}
