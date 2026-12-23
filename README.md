@@ -52,13 +52,13 @@ CaterPro is a catering service management platform where customers discover menu
 
 ### Admin dashboard
 
-- Overview with `/stats/admin` metrics, monthly revenue, status distribution, popular packages, bookings per manager charts, and an awaiting payment list.
-- Transactions page at `/dashboard/admin/transactions` with status filters, transaction detail modal, and refund confirmation.
-- Customers page with search, role tabs, and role updates.
+- Overview with `/stats/admin` metrics (total customers, managers, packages, bookings, completed events, and revenue received), monthly revenue, status distribution, popular packages, bookings per manager charts, and an awaiting payment list.
+- Transactions page at `/dashboard/admin/transactions` with status filters, transaction detail modal, refund confirmation, and a completed-bookings-awaiting-payment section.
+- Customers page with search, role tabs, role updates, and a details modal for individual customer information.
 - Managers page with business details, email, package and booking counts, add-manager modal by email, active status toggle, details link, and a partner-requests tab with approve/reject actions.
 - Manager details page showing profile, packages, and bookings.
 - Packages and categories management with image previews, filtering, and confirmations.
-- All bookings table with filters, detail modal, and flag/unflag toggle.
+- All bookings table with search, manager, event date, payment status, and booking status filters, detail modal, and flag/unflag toggle.
 - Reports page with status filters, admin notes, resolve/reopen actions, and issue descriptions.
 - Messages page listing contact form submissions with search and reply links.
 
