@@ -5,7 +5,7 @@ import { createAuthMiddleware, APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { jwt } from "better-auth/plugins";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
-import { MongoClient } from "mongodb";
+import { getAuthMongoDb } from "@/lib/mongodb";
 import { validatePassword, validatePhotoUrl } from "@/lib/validation";
 
 const globalForAuth = globalThis;
@@ -23,7 +23,6 @@ function readAuthEnv() {
   }
 
   return {
-    mongoUri,
     secret,
     baseURL: process.env.BETTER_AUTH_URL || process.env.NEXT_PUBLIC_APP_URL,
     googleClientId: process.env.GOOGLE_CLIENT_ID,
@@ -32,12 +31,8 @@ function readAuthEnv() {
 }
 
 function createAuth() {
-  const { mongoUri, secret, baseURL, googleClientId, googleClientSecret } =
+  const { secret, baseURL, googleClientId, googleClientSecret } =
     readAuthEnv();
-
-  const mongoClient =
-    globalForAuth.__caterproMongoClient || new MongoClient(mongoUri);
-  globalForAuth.__caterproMongoClient = mongoClient;
 
   const socialProviders = {};
 
@@ -53,7 +48,7 @@ function createAuth() {
     appName: "CaterPro",
     baseURL,
     secret,
-    database: mongodbAdapter(mongoClient.db()),
+    database: mongodbAdapter(getAuthMongoDb()),
     session: {
       expiresIn: 60 * 60 * 24 * 7,
       updateAge: 60 * 60 * 24,
